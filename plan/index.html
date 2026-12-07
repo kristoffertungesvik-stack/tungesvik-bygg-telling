@@ -69,7 +69,7 @@ label.f textarea{resize:vertical;min-height:60px;line-height:1.4}
 .search{font-family:var(--body);font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);width:100%}
 .vtbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--sheet);border:2px solid var(--shelf);border-radius:6px;padding:10px 12px;font-size:14px}
 .btn.vtgo{background:var(--good);border-color:var(--good);color:#fff}
-.tslist{max-height:420px}.tslist li{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:6px;align-items:center}.tslist li.ny button{border-color:var(--hit)}.tslist select{font-family:var(--body);font-size:13px;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--field);color:var(--ink);width:100%}
+.tslist{max-height:420px}.tslist li[draggable]{cursor:grab}.hallbox.drop .hb{stroke:var(--sel);stroke-width:60}.tslist li{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:6px;align-items:center}.tslist li.ny button{border-color:var(--hit)}.tslist select{font-family:var(--body);font-size:13px;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--field);color:var(--ink);width:100%}
 .banner{background:var(--sheet);border:1px solid var(--hit);border-radius:6px;padding:10px 12px;font-size:14px}
 
 /* SVG */
@@ -152,7 +152,7 @@ svg text{font-family:var(--display);fill:var(--ink)}
         <input class="search" id="ts-q" type="search" placeholder="Søk i tellestader, t.d. spiker, makita, S12" aria-label="Søk i tellestader">
         <label class="hint"><input type="checkbox" id="ts-berre"> Vis berre dei som ikkje er plasserte</label>
         <ul class="list tslist" id="ts-list"></ul>
-        <p class="hint">Vel hall i lista for kvar tellestad. Han blir lagd inn på ein ledig plass i hallen, og så kan du dra han dit han står.</p>
+        <p class="hint"><b>Opne ein hall og trykk på tellestader i lista</b>, så blir dei lagde inn i den hallen. Du kan òg dra dei frå lista rett inn på teikninga (eller på ein hall på områdekartet), eller velje hall i nedtrekkslista. Etterpå drar du dei dit dei står.</p>
       </div>
       <div class="panel" id="insp" aria-live="polite"></div>
       <div class="panel">
@@ -792,9 +792,12 @@ function ledigPlass(h,o){
   for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){const x=Math.round(x0+c*gx), y=Math.round(y0+r*gy); if(x+w<=h.b&&y+hh<=h.l&&fri(x,y)) return {x,y};}
   return {x:snap(Math.max(0,h.b/2-w/2)),y:snap(Math.max(0,h.l/2-hh/2))};
 }
-function tsFlytt(o,hid){
-  const h=hall(hid); if(!h||o.hall===hid) return;
-  pushUndo(); const p=ledigPlass(h,o); o.hall=hid; o.x=p.x; o.y=p.y; delete o.rot;
+function tsFlytt(o,hid,pos){
+  const h=hall(hid); if(!h||(o.hall===hid&&!pos)) return;
+  pushUndo(); let p;
+  if(pos){ p={x:snap(Math.min(Math.max(0,pos.x-o.w/2),Math.max(0,h.b-o.w))),y:snap(Math.min(Math.max(0,pos.y-o.h/2),Math.max(0,h.l-o.h)))}; }
+  else p=ledigPlass(h,o);
+  o.hall=hid; o.x=p.x; o.y=p.y; delete o.rot;
   if(selId===o.id&&view!==hid) selId=null; changed(); render(); renderInsp();
 }
 function renderTS(){
@@ -803,13 +806,25 @@ function renderTS(){
   document.getElementById('ts-sum').textContent=alle.length?(alle.length-ute)+' av '+alle.length+' er plasserte i ein hall.':'Ingen tellestader i planen.';
   const vis=alle.filter(o=>(!tsBerre.checked||o.hall===TB_X)&&(!q||(o.kode+' '+o.namn).toLowerCase().includes(q)));
   const opt=S.hallar.map(h=>[h.id,h.id===TB_X?'– Ikkje plassert –':h.namn]);
-  tsList.innerHTML=vis.map(o=>'<li class="'+(o.hall===TB_X?'ny':'')+'"><button data-ts="'+esc(o.id)+'">'+esc(o.kode?o.kode+' · '+(o.namn||''):(o.namn||TYPES[o.type].n))+'<small>'+esc(o.hall===TB_X?'Ikkje plassert':(hall(o.hall)||{}).namn||'')+'</small></button>'
+  const her=view!=='oversikt'&&hall(view);
+  tsList.innerHTML=vis.map(o=>'<li draggable="true" data-drag="'+esc(o.id)+'" class="'+(o.hall===TB_X?'ny':'')+'" title="'+(her&&o.hall!==view?'Trykk for å leggje i '+esc(her.namn)+', eller dra inn på teikninga':'Dra inn på teikninga eller på ein hall')+'"><button data-ts="'+esc(o.id)+'">'+esc(o.kode?o.kode+' · '+(o.namn||''):(o.namn||TYPES[o.type].n))+'<small>'+esc(o.hall===TB_X?'Ikkje plassert':(hall(o.hall)||{}).namn||'')+'</small></button>'
     +'<select data-tsh="'+esc(o.id)+'" aria-label="Hall for '+esc(o.kode||o.namn)+'">'+opt.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===o.hall?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></li>').join('')
     ||'<li class="hint">Ingen treff.</li>';
 }
 tsQ.addEventListener('input',renderTS); tsBerre.addEventListener('change',renderTS);
 tsList.addEventListener('change',e=>{const s=e.target.closest('[data-tsh]'); if(!s) return; const o=obj(s.dataset.tsh); s.blur(); if(o) tsFlytt(o,s.value);});
-tsList.addEventListener('click',e=>{const b=e.target.closest('[data-ts]'); if(!b) return; const o=obj(b.dataset.ts); if(!o) return; view=o.hall; selId=o.id; selHall=null; render(); renderInsp();});
+tsList.addEventListener('click',e=>{const b=e.target.closest('[data-ts]'); if(!b) return; const o=obj(b.dataset.ts); if(!o) return;
+  if(view!=='oversikt'&&hall(view)&&o.hall!==view){ const hid=view; tsFlytt(o,hid); selId=o.id; render(); renderInsp(); statusEl.classList.remove('err'); statusEl.textContent=(o.kode||o.namn)+' lagd i '+hall(hid).namn; return; }
+  view=o.hall; selId=o.id; selHall=null; render(); renderInsp();});
+/* dra frå lista inn på teikninga */
+let tsDrag=null;
+tsList.addEventListener('dragstart',e=>{const li=e.target.closest('[data-drag]'); if(!li) return; tsDrag=li.dataset.drag; e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain','ts:'+tsDrag);}catch(x){} });
+tsList.addEventListener('dragend',()=>{tsDrag=null; svg.querySelectorAll('.hallbox.drop').forEach(g=>g.classList.remove('drop'));});
+svg.addEventListener('dragover',e=>{ if(!tsDrag) return; e.preventDefault(); e.dataTransfer.dropEffect='move';
+  if(view==='oversikt'){ const g=e.target.closest&&e.target.closest('.hallbox'); svg.querySelectorAll('.hallbox.drop').forEach(x=>{if(x!==g) x.classList.remove('drop');}); if(g) g.classList.add('drop'); } });
+svg.addEventListener('drop',e=>{ if(!tsDrag) return; e.preventDefault(); const o=obj(tsDrag); tsDrag=null; if(!o) return;
+  if(view==='oversikt'){ const g=e.target.closest&&e.target.closest('.hallbox'); if(!g) return; tsFlytt(o,g.dataset.hid); statusEl.textContent=(o.kode||o.namn)+' lagd i '+hall(g.dataset.hid).namn; return; }
+  const p=pt(e); tsFlytt(o,view,{x:p.x,y:p.y}); selId=o.id; render(); renderInsp(); });
 
 /* ---------- search ---------- */
 const qEl=document.getElementById('q');
