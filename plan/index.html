@@ -15,7 +15,7 @@
   --paper:#f2f4f1; --sheet:#fbfcfa; --ink:#18272b; --muted:#5d6c70; --line:#d3dbd8; --field:#ffffff;
   --wall:#1f2f33; --floor:#eef1ee; --gridc:#d9e0dd;
   --reol:#36525a; --reol-ink:#f4f7f6; --shelf:#c98a1a; --pall:#7a5230; --maskin:#5e6b8c; --cold:#7fb6c9;
-  --till:#c4122f; --till-ink:#ffffff; --sone:#3f8f8a; --good:#2b8a4b; --door:#fbfcfa;
+  --till:#c4122f; --till-ink:#ffffff; --sone:#3f8f8a; --hems:#a0742c; --overbygg:#4f6d8f; --good:#2b8a4b; --door:#fbfcfa;
   --sel:#1d6fd6; --hit:#e0a100; --danger:#b3261e;
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --body:"Barlow","Segoe UI",Arial,sans-serif;
@@ -25,7 +25,7 @@
   --paper:#0f1719; --sheet:#152023; --ink:#e3ebe9; --muted:#9aaaae; --line:#2b393c; --field:#1b282b;
   --wall:#d9e3e1; --floor:#1b2629; --gridc:#26353a;
   --reol:#8fb3bc; --reol-ink:#0f1719; --shelf:#e6a93c; --pall:#c08a5a; --maskin:#9aa8cf; --cold:#4d8ea3;
-  --till:#ff5c74; --till-ink:#1a0a0d; --sone:#5fb7b0; --good:#5cc882; --door:#152023;
+  --till:#ff5c74; --till-ink:#1a0a0d; --sone:#5fb7b0; --hems:#d6a65a; --overbygg:#8fb0d6; --good:#5cc882; --door:#152023;
   --sel:#6aa8ff; --hit:#ffcc4d; --danger:#ff8a80; color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -69,7 +69,6 @@ label.f textarea{resize:vertical;min-height:60px;line-height:1.4}
 .search{font-family:var(--body);font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);width:100%}
 .vtbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--sheet);border:2px solid var(--shelf);border-radius:6px;padding:10px 12px;font-size:14px}
 .btn.vtgo{background:var(--good);border-color:var(--good);color:#fff}
-.tslist{max-height:420px}.tslist li[draggable]{cursor:grab}.hallbox.drop .hb{stroke:var(--sel);stroke-width:60}.tslist li{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:6px;align-items:center}.tslist li.ny button{border-color:var(--hit)}.tslist select{font-family:var(--body);font-size:13px;padding:4px;border:1px solid var(--line);border-radius:5px;background:var(--field);color:var(--ink);width:100%}
 .banner{background:var(--sheet);border:1px solid var(--hit);border-radius:6px;padding:10px 12px;font-size:14px}
 
 /* SVG */
@@ -81,6 +80,9 @@ svg text{font-family:var(--display);fill:var(--ink)}
 .lt{font-weight:600} .lq{font-weight:500;fill:var(--muted)} .lb{font-weight:700}
 .in-light{fill:var(--reol-ink);font-weight:600} .in-till{fill:var(--till-ink);font-weight:700} .in-ink{fill:var(--ink);font-weight:700}
 .sone-t{fill:var(--sone);font-weight:700}
+.t-hems{fill:var(--hems);fill-opacity:.16;stroke:var(--hems);stroke-dasharray:14 6}
+.t-overbygg{fill:var(--overbygg);fill-opacity:.12;stroke:var(--overbygg);stroke-dasharray:3 5}
+.hems-t{fill:var(--hems);font-weight:700} .overbygg-t{fill:var(--overbygg);font-weight:700}
 .obj{cursor:grab;touch-action:none}
 .hitbox{fill:transparent}
 .obj.hit .shape{stroke:var(--hit)}
@@ -112,7 +114,7 @@ svg text{font-family:var(--display);fill:var(--ink)}
   </header>
 
   <div id="vtbar" class="vtbar noprint" hidden>
-    <div><b>Du teiknar planen for varetellinga.</b> <span class="hint">Reolar, hyller, pallreolar, kjøl/frys, kasse og benkar blir tellestader.</span></div>
+    <div><b>Du teiknar planen for varetellinga.</b> <span class="hint">Reolar, hyller, pallreolar, kjøl/frys, kasse, benkar, soner, hemsar og overbygg blir tellestader. Alle varer kan skannast på alle tellestader.</span></div>
     <div class="acts"><button class="btn" id="vt-avbryt">Avbryt</button><button class="btn vtgo" id="vt-bruk">✓ Bruk planen i varetellinga</button></div>
   </div>
   <div id="banner" class="banner" hidden>Dette er ein dømeplan, så du ser korleis verktøyet verkar. Trykk «Ny tom plan» når du vil starte med dine eigne hallar.</div>
@@ -146,14 +148,6 @@ svg text{font-family:var(--display);fill:var(--ink)}
   <div class="main">
     <div class="canvas" id="canvas"><svg id="plan" role="img" aria-label="Planteikning"></svg></div>
     <div class="side">
-      <div class="panel" id="tsp">
-        <h2>Tellestader</h2>
-        <p class="hint" id="ts-sum"></p>
-        <input class="search" id="ts-q" type="search" placeholder="Søk i tellestader, t.d. spiker, makita, S12" aria-label="Søk i tellestader">
-        <label class="hint"><input type="checkbox" id="ts-berre"> Vis berre dei som ikkje er plasserte</label>
-        <ul class="list tslist" id="ts-list"></ul>
-        <p class="hint"><b>Opne ein hall og trykk på tellestader i lista</b>, så blir dei lagde inn i den hallen. Du kan òg dra dei frå lista rett inn på teikninga (eller på ein hall på områdekartet), eller velje hall i nedtrekkslista. Etterpå drar du dei dit dei står.</p>
-      </div>
       <div class="panel" id="insp" aria-live="polite"></div>
       <div class="panel">
         <h2>Finn</h2>
@@ -322,7 +316,8 @@ sprakStart();
 (function(){
 "use strict";
 const KEY='tb-planverktoy-v1', INN='tb-plan-inn', UT='tb-plan-ut', VTM='tb-planmodus';
-const TELJE={reol:1,hylle:1,pallreol:1,benk:1,kjol:1,kasse:1};
+const TELJE={reol:1,hylle:1,pallreol:1,benk:1,kjol:1,kasse:1,sone:1,hems:1,overbygg:1};
+const FLATE={sone:1,hems:1,overbygg:1};
 const TYPES={
   reol:{n:'Reol (to sider)',sw:'var(--reol)',w:200,h:50},
   hylle:{n:'Hylle langs vegg',sw:'var(--shelf)',w:200,h:40},
@@ -331,13 +326,15 @@ const TYPES={
   kjol:{n:'Kjøl / frys',sw:'var(--cold)',w:120,h:70},
   kasse:{n:'Kasse / disk',sw:'var(--till)',w:150,h:70},
   sone:{n:'Sone',sw:'var(--sone)',w:400,h:300},
+  hems:{n:'Hems',sw:'var(--hems)',w:600,h:400},
+  overbygg:{n:'Overbygg',sw:'var(--overbygg)',w:800,h:400},
   vegg:{n:'Vegg',sw:'var(--wall)',w:300,h:15},
   dor:{n:'Dør / port',sw:'var(--muted)',w:100,h:20},
   nod:{n:'Nødutgang',sw:'var(--good)',w:100,h:20},
   brann:{n:'Brannslokkar',sw:'var(--till)',w:40,h:40},
   tekst:{n:'Tekst',sw:'transparent',w:0,h:0}
 };
-const LAYER={sone:0,vegg:1,dor:3,nod:3,brann:3,tekst:4};
+const LAYER={sone:0,hems:0,overbygg:0,vegg:1,dor:3,nod:3,brann:3,tekst:4};
 const svg=document.getElementById('plan'), insp=document.getElementById('insp'), statusEl=document.getElementById('status');
 let S=null, view='oversikt', selId=null, selHall=null, zoom=1, drag=null, F=20, undo=[], FLIP=false, lastTap={};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -347,21 +344,18 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const m=cm=>(Math.round(cm)/100).toLocaleString('nb-NO',{maximumFractionDigits:2});
 
 /* ---------- data ---------- */
-const TB_START={"versjon": 1, "anslag": true, "bedrift": "Tungesvik Bygg AS", "hallar": [{"id": "h1", "namn": "Hall 1", "b": 7000, "l": 2000, "ox": 9940, "oy": 7640, "rot": 57}, {"id": "h2", "namn": "Hall 2", "b": 4800, "l": 2400, "ox": 4650, "oy": 7050, "rot": -12}, {"id": "h3", "namn": "Hall 3", "b": 2500, "l": 1500, "ox": 4750, "oy": 2490, "rot": 28}, {"id": "h4", "namn": "Hall 4", "b": 3300, "l": 1650, "ox": 2550, "oy": 7725, "rot": 80}, {"id": "h5", "namn": "Hall 5", "b": 2000, "l": 1400, "ox": 2960, "oy": 5510, "rot": -10}, {"id": "ute", "namn": "Ute", "b": 4500, "l": 2250, "ox": 8700, "oy": 10725, "rot": 64, "ute": true}, {"id": "hX", "namn": "Ikkje plassert ennå", "b": 5000, "l": 1450, "ox": 18500, "oy": 2500}], "objekt": [{"id": "oS01", "hall": "hX", "type": "reol", "x": 150, "y": 150, "w": 260, "h": 60, "namn": "Rom oppe saghall", "kode": "S01", "mva": 25}, {"id": "oS02", "hall": "hX", "type": "reol", "x": 480, "y": 150, "w": 260, "h": 60, "namn": "Beslagrom 2", "kode": "S02", "mva": 25}, {"id": "oS03", "hall": "hX", "type": "reol", "x": 810, "y": 150, "w": 260, "h": 60, "namn": "Saghal 1", "kode": "S03", "mva": 25}, {"id": "oS04", "hall": "hX", "type": "reol", "x": 1140, "y": 150, "w": 260, "h": 60, "namn": "Reol V/Trebygg", "kode": "S04", "mva": 25}, {"id": "oS05", "hall": "hX", "type": "reol", "x": 1470, "y": 150, "w": 260, "h": 60, "namn": "Trebygg", "kode": "S05", "mva": 25}, {"id": "oS06", "hall": "hX", "type": "reol", "x": 1800, "y": 150, "w": 260, "h": 60, "namn": "Reol 1", "kode": "S06", "mva": 25}, {"id": "oS07", "hall": "hX", "type": "reol", "x": 2130, "y": 150, "w": 260, "h": 60, "namn": "Reol 2", "kode": "S07", "mva": 25}, {"id": "oS08", "hall": "hX", "type": "reol", "x": 2460, "y": 150, "w": 260, "h": 60, "namn": "Reol 3", "kode": "S08", "mva": 25}, {"id": "oS09", "hall": "hX", "type": "reol", "x": 2790, "y": 150, "w": 260, "h": 60, "namn": "Reol 4", "kode": "S09", "mva": 25}, {"id": "oS10", "hall": "hX", "type": "reol", "x": 3120, "y": 150, "w": 260, "h": 60, "namn": "Reol 5", "kode": "S10", "mva": 25}, {"id": "oS11", "hall": "hX", "type": "reol", "x": 3450, "y": 150, "w": 260, "h": 60, "namn": "Reol V/Innstikke", "kode": "S11", "mva": 25}, {"id": "oS12", "hall": "hX", "type": "reol", "x": 3780, "y": 150, "w": 260, "h": 60, "namn": "Listerom 1", "kode": "S12", "mva": 25}, {"id": "oS13", "hall": "hX", "type": "reol", "x": 4110, "y": 150, "w": 260, "h": 60, "namn": "Listerom 2", "kode": "S13", "mva": 25}, {"id": "oS14", "hall": "hX", "type": "reol", "x": 4440, "y": 150, "w": 260, "h": 60, "namn": "Listerom 3", "kode": "S14", "mva": 25}, {"id": "oS15", "hall": "hX", "type": "reol", "x": 150, "y": 300, "w": 260, "h": 60, "namn": "Listerom 4", "kode": "S15", "mva": 25}, {"id": "oS16", "hall": "hX", "type": "reol", "x": 480, "y": 300, "w": 260, "h": 60, "namn": "Listerom 5", "kode": "S16", "mva": 25}, {"id": "oS17", "hall": "hX", "type": "reol", "x": 810, "y": 300, "w": 260, "h": 60, "namn": "Listerom midt reol 1", "kode": "S17", "mva": 25}, {"id": "oS18", "hall": "hX", "type": "reol", "x": 1140, "y": 300, "w": 260, "h": 60, "namn": "Listerom midt reol 2", "kode": "S18", "mva": 25}, {"id": "oS19", "hall": "hX", "type": "reol", "x": 1470, "y": 300, "w": 260, "h": 60, "namn": "Listerom midt reol 3", "kode": "S19", "mva": 25}, {"id": "oS20", "hall": "hX", "type": "reol", "x": 1800, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 1", "kode": "S20", "mva": 25}, {"id": "oS21", "hall": "hX", "type": "reol", "x": 2130, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 2", "kode": "S21", "mva": 25}, {"id": "oS22", "hall": "hX", "type": "reol", "x": 2460, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 3", "kode": "S22", "mva": 25}, {"id": "oS23", "hall": "hX", "type": "reol", "x": 2790, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 4", "kode": "S23", "mva": 25}, {"id": "oS24", "hall": "hX", "type": "reol", "x": 3120, "y": 300, "w": 260, "h": 60, "namn": "spikerrom 5", "kode": "S24", "mva": 25}, {"id": "oS25", "hall": "hX", "type": "reol", "x": 3450, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 6", "kode": "S25", "mva": 25}, {"id": "oS26", "hall": "hX", "type": "reol", "x": 3780, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 7", "kode": "S26", "mva": 25}, {"id": "oS27", "hall": "hX", "type": "reol", "x": 4110, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 8", "kode": "S27", "mva": 25}, {"id": "oS28", "hall": "hX", "type": "reol", "x": 4440, "y": 300, "w": 260, "h": 60, "namn": "Spikerrom 9", "kode": "S28", "mva": 25}, {"id": "oS29", "hall": "hX", "type": "reol", "x": 150, "y": 450, "w": 260, "h": 60, "namn": "Spikerrom 10 Tralle", "kode": "S29", "mva": 25}, {"id": "oS30", "hall": "hX", "type": "reol", "x": 480, "y": 450, "w": 260, "h": 60, "namn": "Spikerrom 11 Midt reol", "kode": "S30", "mva": 25}, {"id": "oS31", "hall": "hX", "type": "reol", "x": 810, "y": 450, "w": 260, "h": 60, "namn": "Kontor/Lager/Spikerrom side 19", "kode": "S31", "mva": 25}, {"id": "oS32", "hall": "hX", "type": "reol", "x": 1140, "y": 450, "w": 260, "h": 60, "namn": "Kontor/Lager/Spikerrom Side183", "kode": "S32", "mva": 25}, {"id": "oS33", "hall": "hX", "type": "reol", "x": 1470, "y": 450, "w": 260, "h": 60, "namn": "Side 17", "kode": "S33", "mva": 25}, {"id": "oS34", "hall": "hX", "type": "reol", "x": 1800, "y": 450, "w": 260, "h": 60, "namn": "Side 16", "kode": "S34", "mva": 25}, {"id": "oS35", "hall": "hX", "type": "reol", "x": 2130, "y": 450, "w": 260, "h": 60, "namn": "Side 15", "kode": "S35", "mva": 25}, {"id": "oS36", "hall": "hX", "type": "reol", "x": 2460, "y": 450, "w": 260, "h": 60, "namn": "Side 14", "kode": "S36", "mva": 25}, {"id": "oS37", "hall": "hX", "type": "reol", "x": 2790, "y": 450, "w": 260, "h": 60, "namn": "Side 13", "kode": "S37", "mva": 25}, {"id": "oS38", "hall": "hX", "type": "reol", "x": 3120, "y": 450, "w": 260, "h": 60, "namn": "Side 12", "kode": "S38", "mva": 25}, {"id": "oS39", "hall": "hX", "type": "reol", "x": 3450, "y": 450, "w": 260, "h": 60, "namn": "Side 11", "kode": "S39", "mva": 25}, {"id": "oS40", "hall": "hX", "type": "reol", "x": 3780, "y": 450, "w": 260, "h": 60, "namn": "Side 10", "kode": "S40", "mva": 25}, {"id": "oS41", "hall": "hX", "type": "reol", "x": 4110, "y": 450, "w": 260, "h": 60, "namn": "Side 9", "kode": "S41", "mva": 25}, {"id": "oS42", "hall": "hX", "type": "reol", "x": 4440, "y": 450, "w": 260, "h": 60, "namn": "side 8", "kode": "S42", "mva": 25}, {"id": "oS43", "hall": "hX", "type": "reol", "x": 150, "y": 600, "w": 260, "h": 60, "namn": "Side 7", "kode": "S43", "mva": 25}, {"id": "oS44", "hall": "hX", "type": "reol", "x": 480, "y": 600, "w": 260, "h": 60, "namn": "Side 6", "kode": "S44", "mva": 25}, {"id": "oS45", "hall": "hX", "type": "reol", "x": 810, "y": 600, "w": 260, "h": 60, "namn": "Side 5", "kode": "S45", "mva": 25}, {"id": "oS46", "hall": "hX", "type": "reol", "x": 1140, "y": 600, "w": 260, "h": 60, "namn": "Side 4", "kode": "S46", "mva": 25}, {"id": "oS47", "hall": "hX", "type": "reol", "x": 1470, "y": 600, "w": 260, "h": 60, "namn": "Side 3", "kode": "S47", "mva": 25}, {"id": "oS48", "hall": "hX", "type": "reol", "x": 1800, "y": 600, "w": 260, "h": 60, "namn": "Side 2", "kode": "S48", "mva": 25}, {"id": "oS49", "hall": "hX", "type": "reol", "x": 2130, "y": 600, "w": 260, "h": 60, "namn": "Side 1", "kode": "S49", "mva": 25}, {"id": "oS50", "hall": "hX", "type": "reol", "x": 2460, "y": 600, "w": 260, "h": 60, "namn": "Reol utenfor listerom", "kode": "S50", "mva": 25}, {"id": "oS51", "hall": "hX", "type": "reol", "x": 2790, "y": 600, "w": 260, "h": 60, "namn": "Under glava hems", "kode": "S51", "mva": 25}, {"id": "oS52", "hall": "hX", "type": "reol", "x": 3120, "y": 600, "w": 260, "h": 60, "namn": "Under glava hems", "kode": "S52", "mva": 25}, {"id": "oS53", "hall": "hX", "type": "reol", "x": 3450, "y": 600, "w": 260, "h": 60, "namn": "Under Glava Hems", "kode": "S53", "mva": 25}, {"id": "oS54", "hall": "hX", "type": "reol", "x": 3780, "y": 600, "w": 260, "h": 60, "namn": "Takrenne plass", "kode": "S54", "mva": 25}, {"id": "oS55", "hall": "hX", "type": "reol", "x": 4110, "y": 600, "w": 260, "h": 60, "namn": "Takrenne avdeling", "kode": "S55", "mva": 25}, {"id": "oS56", "hall": "hX", "type": "reol", "x": 4440, "y": 600, "w": 260, "h": 60, "namn": "Takrenne avdeling", "kode": "S56", "mva": 25}, {"id": "oS57", "hall": "hX", "type": "reol", "x": 150, "y": 750, "w": 260, "h": 60, "namn": "Glava Hems", "kode": "S57", "mva": 25}, {"id": "oS58", "hall": "hX", "type": "reol", "x": 480, "y": 750, "w": 260, "h": 60, "namn": "Lager Glava Hems", "kode": "S58", "mva": 25}, {"id": "oS59", "hall": "hX", "type": "reol", "x": 810, "y": 750, "w": 260, "h": 60, "namn": "Reol H", "kode": "S59", "mva": 25}, {"id": "oS60", "hall": "hX", "type": "reol", "x": 1140, "y": 750, "w": 260, "h": 60, "namn": "Reol H", "kode": "S60", "mva": 25}, {"id": "oS61", "hall": "hX", "type": "reol", "x": 1470, "y": 750, "w": 260, "h": 60, "namn": "Reol H", "kode": "S61", "mva": 25}, {"id": "oS62", "hall": "hX", "type": "reol", "x": 1800, "y": 750, "w": 260, "h": 60, "namn": "Reol H", "kode": "S62", "mva": 25}, {"id": "oS63", "hall": "hX", "type": "reol", "x": 2130, "y": 750, "w": 260, "h": 60, "namn": "Reol V", "kode": "S63", "mva": 25}, {"id": "oS64", "hall": "hX", "type": "reol", "x": 2460, "y": 750, "w": 260, "h": 60, "namn": "Vegg H", "kode": "S64", "mva": 25}, {"id": "oS65", "hall": "hX", "type": "reol", "x": 2790, "y": 750, "w": 260, "h": 60, "namn": "Vegg V", "kode": "S65", "mva": 25}, {"id": "oS66", "hall": "hX", "type": "reol", "x": 3120, "y": 750, "w": 260, "h": 60, "namn": "Vegg V", "kode": "S66", "mva": 25}, {"id": "oS67", "hall": "hX", "type": "reol", "x": 3450, "y": 750, "w": 260, "h": 60, "namn": "Butikk reol", "kode": "S67", "mva": 25}, {"id": "oS68", "hall": "hX", "type": "reol", "x": 3780, "y": 750, "w": 260, "h": 60, "namn": "BJ lille reol", "kode": "S68", "mva": 25}, {"id": "oS69", "hall": "hX", "type": "reol", "x": 4110, "y": 750, "w": 260, "h": 60, "namn": "makita reol", "kode": "S69", "mva": 25}, {"id": "oS70", "hall": "hX", "type": "reol", "x": 4440, "y": 750, "w": 260, "h": 60, "namn": "Makita reol", "kode": "S70", "mva": 25}, {"id": "oS71", "hall": "hX", "type": "reol", "x": 150, "y": 900, "w": 260, "h": 60, "namn": "Makita reol", "kode": "S71", "mva": 25}, {"id": "oS72", "hall": "hX", "type": "reol", "x": 480, "y": 900, "w": 260, "h": 60, "namn": "heydi reol", "kode": "S72", "mva": 25}, {"id": "oS73", "hall": "hX", "type": "reol", "x": 810, "y": 900, "w": 260, "h": 60, "namn": "Heidi Reol", "kode": "S73", "mva": 25}, {"id": "oS74", "hall": "hX", "type": "reol", "x": 1140, "y": 900, "w": 260, "h": 60, "namn": "Heydi Reol", "kode": "S74", "mva": 25}, {"id": "oS75", "hall": "hX", "type": "reol", "x": 1470, "y": 900, "w": 260, "h": 60, "namn": "Nede i garasje/hall V/butikk", "kode": "S75", "mva": 25}, {"id": "oS76", "hall": "hX", "type": "reol", "x": 1800, "y": 900, "w": 260, "h": 60, "namn": "Dørhems", "kode": "S76", "mva": 25}, {"id": "oS77", "hall": "hX", "type": "reol", "x": 2130, "y": 900, "w": 260, "h": 60, "namn": "Takstein", "kode": "S77", "mva": 25}, {"id": "oS78", "hall": "hX", "type": "reol", "x": 2460, "y": 900, "w": 260, "h": 60, "namn": "Halvtak Lager 2025", "kode": "S78", "mva": 25}, {"id": "oS79", "hall": "hX", "type": "reol", "x": 2790, "y": 900, "w": 260, "h": 60, "namn": "Rad 2", "kode": "S79", "mva": 25}, {"id": "oS80", "hall": "hX", "type": "reol", "x": 3120, "y": 900, "w": 260, "h": 60, "namn": "Rad 3", "kode": "S80", "mva": 25}, {"id": "oS81", "hall": "hX", "type": "reol", "x": 3450, "y": 900, "w": 260, "h": 60, "namn": "Rad 5", "kode": "S81", "mva": 25}, {"id": "oS82", "hall": "hX", "type": "reol", "x": 3780, "y": 900, "w": 260, "h": 60, "namn": "Inngang saghal", "kode": "S82", "mva": 25}, {"id": "oS83", "hall": "hX", "type": "reol", "x": 4110, "y": 900, "w": 260, "h": 60, "namn": "HalvtakV-Saghall", "kode": "S83", "mva": 25}, {"id": "oL01", "hall": "hX", "type": "reol", "x": 4440, "y": 900, "w": 260, "h": 60, "namn": "Reol vegg side 6", "kode": "L01", "mva": 25}, {"id": "oL02", "hall": "hX", "type": "reol", "x": 150, "y": 1050, "w": 260, "h": 60, "namn": "Reol vegg side 5", "kode": "L02", "mva": 25}, {"id": "oL03", "hall": "hX", "type": "reol", "x": 480, "y": 1050, "w": 260, "h": 60, "namn": "Reol vegg lagerbygg side 4", "kode": "L03", "mva": 25}, {"id": "oL04", "hall": "hX", "type": "reol", "x": 810, "y": 1050, "w": 260, "h": 60, "namn": "Reol vegg lagerbygg side3", "kode": "L04", "mva": 25}, {"id": "oL05", "hall": "hX", "type": "reol", "x": 1140, "y": 1050, "w": 260, "h": 60, "namn": "Reol vegg lagerbygg side 2", "kode": "L05", "mva": 25}, {"id": "oL06", "hall": "hX", "type": "reol", "x": 1470, "y": 1050, "w": 260, "h": 60, "namn": "Reol vegg lagerbygg side 1", "kode": "L06", "mva": 25}, {"id": "oL07", "hall": "hX", "type": "reol", "x": 1800, "y": 1050, "w": 260, "h": 60, "namn": "Lagerhall reol", "kode": "L07", "mva": 25}, {"id": "oL08", "hall": "hX", "type": "reol", "x": 2130, "y": 1050, "w": 260, "h": 60, "namn": "Reol 2", "kode": "L08", "mva": 25}, {"id": "oL09", "hall": "hX", "type": "reol", "x": 2460, "y": 1050, "w": 260, "h": 60, "namn": "Reol 3", "kode": "L09", "mva": 25}, {"id": "oL10", "hall": "hX", "type": "reol", "x": 2790, "y": 1050, "w": 260, "h": 60, "namn": "Reol 4", "kode": "L10", "mva": 25}, {"id": "oL11", "hall": "hX", "type": "reol", "x": 3120, "y": 1050, "w": 260, "h": 60, "namn": "Mittgang lagerhall 2025", "kode": "L11", "mva": 25}, {"id": "oU01", "hall": "hX", "type": "reol", "x": 3450, "y": 1050, "w": 260, "h": 60, "namn": "Innstikk ute 1", "kode": "U01", "mva": 25}, {"id": "oU02", "hall": "hX", "type": "reol", "x": 3780, "y": 1050, "w": 260, "h": 60, "namn": "Innstikk ute 2", "kode": "U02", "mva": 25}, {"id": "oU03", "hall": "hX", "type": "reol", "x": 4110, "y": 1050, "w": 260, "h": 60, "namn": "Armering", "kode": "U03", "mva": 25}, {"id": "oU04", "hall": "hX", "type": "reol", "x": 4440, "y": 1050, "w": 260, "h": 60, "namn": "Material uteområdet 2025", "kode": "U04", "mva": 25}, {"id": "oU05", "hall": "hX", "type": "reol", "x": 150, "y": 1200, "w": 260, "h": 60, "namn": "Reol Ute Lager", "kode": "U05", "mva": 25}, {"id": "oU06", "hall": "hX", "type": "reol", "x": 480, "y": 1200, "w": 260, "h": 60, "namn": "Ute Isopor", "kode": "U06", "mva": 25}, {"id": "oU07", "hall": "hX", "type": "reol", "x": 810, "y": 1200, "w": 260, "h": 60, "namn": "Ute Blokk", "kode": "U07", "mva": 25}]};
-const TB_X='hX';
+const TB_START={"versjon": 1, "anslag": true, "bedrift": "Tungesvik Bygg AS", "hallar": [{"id": "h1", "namn": "Hall 1", "b": 7000, "l": 2000, "ox": 9940, "oy": 7640, "rot": 57}, {"id": "h2", "namn": "Hall 2", "b": 4800, "l": 2400, "ox": 4650, "oy": 7050, "rot": -12}, {"id": "h3", "namn": "Hall 3", "b": 2500, "l": 1500, "ox": 4750, "oy": 2490, "rot": 28}, {"id": "h4", "namn": "Hall 4", "b": 3300, "l": 1650, "ox": 2550, "oy": 7725, "rot": 80}, {"id": "h5", "namn": "Hall 5", "b": 2000, "l": 1400, "ox": 2960, "oy": 5510, "rot": -10}, {"id": "ute", "namn": "Ute", "b": 4500, "l": 2250, "ox": 8700, "oy": 10725, "rot": 64, "ute": true}], "objekt": []};
+const TB_GAMLE=new Set(["oL01", "oL02", "oL03", "oL04", "oL05", "oL06", "oL07", "oL08", "oL09", "oL10", "oL11", "oS01", "oS02", "oS03", "oS04", "oS05", "oS06", "oS07", "oS08", "oS09", "oS10", "oS11", "oS12", "oS13", "oS14", "oS15", "oS16", "oS17", "oS18", "oS19", "oS20", "oS21", "oS22", "oS23", "oS24", "oS25", "oS26", "oS27", "oS28", "oS29", "oS30", "oS31", "oS32", "oS33", "oS34", "oS35", "oS36", "oS37", "oS38", "oS39", "oS40", "oS41", "oS42", "oS43", "oS44", "oS45", "oS46", "oS47", "oS48", "oS49", "oS50", "oS51", "oS52", "oS53", "oS54", "oS55", "oS56", "oS57", "oS58", "oS59", "oS60", "oS61", "oS62", "oS63", "oS64", "oS65", "oS66", "oS67", "oS68", "oS69", "oS70", "oS71", "oS72", "oS73", "oS74", "oS75", "oS76", "oS77", "oS78", "oS79", "oS80", "oS81", "oS82", "oS83", "oU01", "oU02", "oU03", "oU04", "oU05", "oU06", "oU07"]);
 function tbStart(){return JSON.parse(JSON.stringify(TB_START));}
-const TB_XHALL=TB_START.hallar.find(h=>h.id===TB_X), TB_STADER=TB_START.objekt.filter(o=>o.hall===TB_X);
-const synleg=()=>S.hallar.filter(h=>h.id!==TB_X);
-/* Sørgjer for at alle tellestadene frå tellelista finst i planen. Dei som manglar, kjem inn att som «ikkje plasserte». */
-function tbSikre(d){
-  if(!d||!Array.isArray(d.hallar)||!Array.isArray(d.objekt)) return d;
-  const har=new Set(d.objekt.filter(o=>o.kode).map(o=>String(o.kode).toUpperCase()));
-  const manglar=TB_STADER.filter(o=>!har.has(o.kode));
-  if(!manglar.length&&!d.objekt.some(o=>o.hall===TB_X)) return d;
-  if(!d.hallar.some(h=>h.id===TB_X)) d.hallar.push(JSON.parse(JSON.stringify(TB_XHALL)));
-  manglar.forEach(o=>d.objekt.push(JSON.parse(JSON.stringify(o))));
-  return d;
+/* Tek bort dei 101 tellestadene frå Excel-lista (id oS01 … oU07) og hallen «Ikkje plassert ennå». Ein kopi blir lagra i nettlesaren først. */
+function tbRydd(d){
+  if(!d||!Array.isArray(d.objekt)) return d;
+  const gamle=d.objekt.filter(o=>TB_GAMLE.has(o.id)), hx=d.hallar.some(h=>h.id==='hX');
+  if(!gamle.length&&!hx) return d;
+  try{ if(!localStorage.getItem('tb-planverktoy-kopi-101')) localStorage.setItem('tb-planverktoy-kopi-101',JSON.stringify(d)); }catch(e){}
+  d.objekt=d.objekt.filter(o=>!TB_GAMLE.has(o.id)&&o.hall!=='hX'); d.hallar=d.hallar.filter(h=>h.id!=='hX'); return d;
 }
+function tbGammal(d){return d.hallar.some(h=>h.id==='hS');}
 function demo(){
   const A='hA',B='hB';
   const o=(hall,type,x,y,w,h,namn,extra)=>Object.assign({id:uid(),hall,type,x,y,w,h,namn,kode:'',sideA:'',sideB:'',hogde:'',merknad:'',lab:'auto'},extra||{});
@@ -392,8 +386,6 @@ function demo(){
     ]};
 }
 function blank(){return {versjon:1,bedrift:'Ny bedrift',hallar:[{id:'h'+uid(),namn:'Hall 1',b:2000,l:1000,ox:0,oy:0}],objekt:[]};}
-/* Den første planen (gjetta hallar hS/hR/hL/hU) blir bytt ut med hallane frå flyfotoet */
-function tbGammal(d){return d.hallar.some(h=>h.id==='hS')&&!d.hallar.some(h=>h.id===TB_X);}
 function valid(d){return d&&Array.isArray(d.hallar)&&Array.isArray(d.objekt)&&d.hallar.length>0&&d.hallar.every(h=>h&&h.id&&+h.b>0&&+h.l>0);}
 /* Reinsar ein plan før bruk: tal blir tal og tekst blir tekst, så ei importert fil ikkje kan smette kode inn i teikninga.
    Sida deler nettadresse (og nettlesarlager) med varetellinga, så dette er viktig. */
@@ -412,7 +404,7 @@ function clean(d){
   return out;
 }
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY)||'null'); if(valid(d)&&!tbGammal(d)) return clean(d);}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(KEY)||'null'); if(valid(d)&&!tbGammal(d)) return tbRydd(clean(d));}catch(e){}
   return tbStart();
 }
 let saveT=null;
@@ -497,7 +489,7 @@ function renderObjIn(o,h,q){
     g+='<rect class="hitbox shape" x="'+(o.x-w/2-sz*0.3)+'" y="'+(o.y-sz*1.2)+'" width="'+(w+sz*0.6)+'" height="'+(sz*1.6)+'" rx="'+sz*0.2+'" stroke-width="'+sz*0.15+'"/>';
     return g+T(o.x,o.y,s,'lb',sz*1.2)+'</g>';
   }
-  const sw=o.type==='sone'?sz*0.08:sz*0.25;
+  const sw=FLATE[o.type]?sz*0.08:sz*0.25;
   if(o.type==='brann'){
     const r=Math.min(o.w,o.h)/2;
     g+='<circle class="shape t-brann" cx="'+(o.x+o.w/2)+'" cy="'+(o.y+o.h/2)+'" r="'+r+'" stroke-width="'+sw+'"/>';
@@ -505,7 +497,7 @@ function renderObjIn(o,h,q){
     const rt=(o.x+o.w/2)>h.b*0.7;
     return g+T(rt?o.x-sz*0.4:o.x+o.w+sz*0.4,o.y+o.h/2+sz*0.3,o.namn||'Brannslokkar','lq',sz*0.85,false,rt?'end':'start')+'</g>';
   }
-  g+='<rect class="shape t-'+o.type+'" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" rx="'+(o.type==='sone'?sz*0.3:sz*0.08)+'" stroke-width="'+sw+'"/>';
+  g+='<rect class="shape t-'+o.type+'" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" rx="'+(FLATE[o.type]?sz*0.3:sz*0.08)+'" stroke-width="'+sw+'"/>';
   const thick=Math.min(o.w,o.h), horiz=o.w>=o.h, A=first(o.sideA), B=first(o.sideB), N=o.namn||TYPES[o.type].n;
   const lab=(o.lab&&o.lab!=='auto')?o.lab:autoSide(o,h);
   if(o.type==='reol'){
@@ -527,8 +519,8 @@ function renderObjIn(o,h,q){
     g+=thick>=sz*1.0?labelIn(o,N,'in-ink',sz):labelOut(o,N,lab,sz);
   } else if(o.type==='kasse'){
     g+=thick>=sz*1.0?labelIn(o,N,'in-till',sz):labelOut(o,N,lab,sz);
-  } else if(o.type==='sone'){
-    g+=T(o.x+sz*0.5,o.y+sz*1.2,trunc(N,o.w,sz),'sone-t',sz,false,'start');
+  } else if(FLATE[o.type]){
+    g+=T(o.x+sz*0.5,o.y+sz*1.2,trunc(pre(o,N),o.w,sz),o.type+'-t',sz,false,'start');
   } else if(o.type==='dor'||o.type==='nod'){
     if(o.type==='nod'||o.namn) g+=labelOut(o,N,lab==='auto'?autoSide(o,h):lab,sz*0.85);
   }
@@ -557,7 +549,7 @@ function renderHall(){
 
 /* ---------- oversikt ---------- */
 function renderSite(){
-  const hs=synleg(), bg=S.bakgrunn;
+  const hs=S.hallar, bg=S.bakgrunn;
   const pts=[]; hs.forEach(h=>{const cx=h.ox+h.b/2, cy=h.oy+h.l/2, r=(h.rot||0)*Math.PI/180, c=Math.cos(r), sn=Math.sin(r);
     [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>{const lx=a*h.b/2, ly=b*h.l/2; pts.push([cx+lx*c-ly*sn, cy+lx*sn+ly*c]);});});
   let x0=Math.min(...pts.map(q=>q[0])), y0=Math.min(...pts.map(q=>q[1])), x1=Math.max(...pts.map(q=>q[0])), y1=Math.max(...pts.map(q=>q[1]));
@@ -582,22 +574,21 @@ function renderSite(){
 }
 
 function render(){
-  tbSikre(S); if(view===TB_X) view='oversikt'; if(selHall===TB_X) selHall=null;
   document.getElementById('bedrift').textContent=S.bedrift||'Plan';
   document.title=(S.bedrift?S.bedrift+' · ':'')+'Planverktøy';
   const bn=document.getElementById('banner'); bn.hidden=!(S.demo||S.anslag);
-  bn.textContent=S.anslag?'Måla og plasseringa av hallane er anslått. Gje hallane rette namn og skriv inn ekte breidd og lengd under kvar hall. Plasser tellestadene med lista «Tellestader».':'Dette er ein dømeplan, så du ser korleis verktøyet verkar. Trykk «Ny tom plan» når du vil starte med dine eigne hallar.';
+  bn.textContent=S.anslag?'Måla og plasseringa av hallane er anslått. Skriv inn ekte breidd og lengd under kvar hall, så stemmer målestokken.':'Dette er ein dømeplan, så du ser korleis verktøyet verkar. Trykk «Ny tom plan» når du vil starte med dine eigne hallar.';
   if(view!=='oversikt'&&!hall(view)) view='oversikt';
   svg.style.width=(zoom*100)+'%';
   if(view==='oversikt') renderSite(); else renderHall();
-  renderTabs(); renderResults(); renderTS();
+  renderTabs(); renderResults();
   document.querySelectorAll('[data-add]').forEach(b=>b.disabled=view==='oversikt');
   document.getElementById('zoomout').disabled=zoom<=1; document.getElementById('zoomin').disabled=zoom>=4;
 }
 function renderTabs(){
   const t=document.getElementById('tabs');
   t.innerHTML='<button class="tab" role="tab" data-v="oversikt" aria-selected="'+(view==='oversikt')+'">Områdekart</button>'
-   +synleg().map(h=>'<button class="tab" role="tab" data-v="'+esc(h.id)+'" aria-selected="'+(view===h.id)+'">'+esc(h.namn)+'</button>').join('')
+   +S.hallar.map(h=>'<button class="tab" role="tab" data-v="'+esc(h.id)+'" aria-selected="'+(view===h.id)+'">'+esc(h.namn)+'</button>').join('')
    +'<button class="tab add" id="addhall">+ Ny hall</button>';
 }
 document.getElementById('tabs').addEventListener('click',e=>{
@@ -607,8 +598,8 @@ document.getElementById('tabs').addEventListener('click',e=>{
 });
 function addHall(){
   pushUndo();
-  const x=synleg().length?Math.max(...synleg().map(h=>h.ox+h.b))+500:0;
-  const h={id:'h'+uid(),namn:'Hall '+(synleg().length+1),b:2000,l:1000,ox:x,oy:0};
+  const x=S.hallar.length?Math.max(...S.hallar.map(h=>h.ox+h.b))+500:0;
+  const h={id:'h'+uid(),namn:'Hall '+(S.hallar.length+1),b:2000,l:1000,ox:x,oy:0};
   S.hallar.push(h); view=h.id; selId=null; selHall=null; changed(); render(); renderInsp();
   const f=document.getElementById('h-namn'); if(f){f.focus(); f.select();}
 }
@@ -640,15 +631,15 @@ function hallPanel(h,onSite){
     +'<div class="acts">'+(onSite?'<button class="btn" id="h-open">Opne hallen</button>':'')+'<button class="btn danger" id="h-del">Slett hallen</button></div>';
   bind('h-namn',v=>{h.namn=v;}); bind('h-b',v=>{if(v>0) h.b=Math.round(v*100);},true); bind('h-l',v=>{if(v>0) h.l=Math.round(v*100);},true); bind('h-rot',v=>{h.rot=v===''?0:v;},true);
   const op=document.getElementById('h-open'); if(op) op.addEventListener('click',()=>{view=h.id; selHall=null; selId=null; render(); renderInsp();});
-  twoStep(document.getElementById('h-del'),'Slett hallen',()=>{ if(synleg().length<2){statusEl.textContent='Planen må ha minst éin hall.';return;}
-    pushUndo(); S.objekt=S.objekt.filter(x=>x.hall!==h.id||(TELJE[x.type]&&x.kode)); S.objekt.forEach(x=>{if(x.hall===h.id){x.hall=TB_X;}}); tbSikre(S); { const hx=hall(TB_X); let i=0; S.objekt.filter(x=>x.hall===TB_X).forEach(x=>{ x.x=150+(i%14)*330; x.y=150+Math.floor(i/14)*150; delete x.rot; i++; }); hx.l=Math.max(hx.l,150+Math.ceil(i/14)*150+100); } S.hallar=S.hallar.filter(x=>x.id!==h.id); view='oversikt'; selHall=null; changed(); render(); renderInsp();});
+  twoStep(document.getElementById('h-del'),'Slett hallen',()=>{ if(S.hallar.length<2){statusEl.textContent='Planen må ha minst éin hall.';return;}
+    pushUndo(); S.objekt=S.objekt.filter(x=>x.hall!==h.id); S.hallar=S.hallar.filter(x=>x.id!==h.id); view='oversikt'; selHall=null; changed(); render(); renderInsp();});
 }
 function renderInsp(){
   if(view==='oversikt'&&hall(selHall)){ hallPanel(hall(selHall),true); return; }
   if(view==='oversikt'){
     insp.innerHTML='<h2>Bedrift</h2><label class="f">Namn<input id="b-namn" value="'+esc(S.bedrift)+'"></label>'
-      +'<p>'+synleg().length+' hallar og '+S.objekt.filter(o=>o.hall!==TB_X).length+' objekt i planen.</p>'
-      +'<ul class="list">'+synleg().map(h=>'<li><button data-open="'+esc(h.id)+'">'+esc(h.namn)+'<small>'+m(h.b)+' × '+m(h.l)+' m</small></button></li>').join('')+'</ul>'
+      +'<p>'+S.hallar.length+' hallar og '+S.objekt.length+' objekt i planen.</p>'
+      +'<ul class="list">'+S.hallar.map(h=>'<li><button data-open="'+esc(h.id)+'">'+esc(h.namn)+'<small>'+m(h.b)+' × '+m(h.l)+' m</small></button></li>').join('')+'</ul>'
       +'<div class="acts"><button class="btn" id="b-addhall">+ Ny hall</button></div>'
       +'<p class="hint">Planen blir lagra i denne nettlesaren. Bruk «Eksporter» for å ta vare på han eller sende han til andre, og «Importer» for å opne ein plan du har fått.</p>';
     bind('b-namn',v=>{S.bedrift=v;});
@@ -661,7 +652,7 @@ function renderInsp(){
     return;
   }
   const isText=o.type==='tekst', two=o.type==='reol';
-  const aLabel={reol:'Side A (over / venstre)',pallreol:'Innhald per nivå, nedst først',hylle:'Innhald',benk:'Utstyr / skildring',kjol:'Innhald',kasse:'Merknad på disken',sone:'Skildring'}[o.type]||'Innhald';
+  const aLabel={reol:'Side A (over / venstre)',pallreol:'Innhald per nivå, nedst først',hylle:'Innhald',benk:'Utstyr / skildring',kjol:'Innhald',kasse:'Merknad på disken',sone:'Skildring',hems:'Kva står på hemsen',overbygg:'Kva står under overbygget'}[o.type]||'Innhald';
   const noContent=['vegg','dor','nod','brann','tekst'].includes(o.type);
   insp.innerHTML='<h2>'+esc(TYPES[o.type].n)+'</h2>'
     +'<div class="row2"><label class="f">Namn<input id="o-namn" value="'+esc(o.namn)+'"></label>'
@@ -673,7 +664,7 @@ function renderInsp(){
       +'<label class="f">Vinkel (°)<input id="o-rot-v" type="number" step="1" value="'+(o.rot||0)+'"></label></div>'
     +(TELJE[o.type]?'<p class="hint">Dette blir ein tellestad i varetellinga. Lokasjonskoden blir koden på tellelista; står feltet tomt, lagar varetellinga ein (t.d. A01).</p>':'')
     +(isText?'':'<label class="f">Type<select id="o-type">'+Object.keys(TYPES).filter(t=>t!=='tekst').map(t=>'<option value="'+t+'"'+(t===o.type?' selected':'')+'>'+TYPES[t].n+'</option>').join('')+'</select></label>')
-    +(isText||two||o.type==='sone'?'':'<label class="f">Etikett<select id="o-lab">'+[['auto','Automatisk'],['over','Over'],['under','Under'],['venstre','Venstre'],['hogre','Høgre']].map(([v,l])=>'<option value="'+v+'"'+((o.lab||'auto')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>')
+    +(isText||two||FLATE[o.type]?'':'<label class="f">Etikett<select id="o-lab">'+[['auto','Automatisk'],['over','Over'],['under','Under'],['venstre','Venstre'],['hogre','Høgre']].map(([v,l])=>'<option value="'+v+'"'+((o.lab||'auto')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>')
     +(TELJE[o.type]?'<label class="f">Mva-sats ved varetelling<select id="o-mva">'+[['','Blanda (vel per vare)'],['25','25 %'],['15','15 % (mat og drikke)'],['12','12 %'],['0','0 %']].map(([v,l])=>'<option value="'+v+'"'+(String(o.mva==null?'':o.mva)===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>':'')
     +(isText?'':'<label class="f">Merknad<textarea id="o-merknad" rows="2">'+esc(o.merknad)+'</textarea></label>')
     +'<div class="acts"><button class="btn" id="o-rot">+90°</button><button class="btn" id="o-dup">Kopier</button><button class="btn danger" id="o-del">Slett</button></div>'
@@ -697,7 +688,9 @@ addgrp.insertAdjacentHTML('beforeend',Object.keys(TYPES).map(t=>'<button class="
 addgrp.addEventListener('click',e=>{
   const b=e.target.closest('[data-add]'); if(!b||view==='oversikt') return;
   const t=b.dataset.add, d=TYPES[t], h=hall(view); pushUndo();
-  const o={id:uid(),hall:h.id,type:t,x:snap(h.b/2-d.w/2),y:snap(h.l/2-d.h/2),w:d.w,h:d.h,namn:t==='tekst'?'Ny tekst':'',kode:'',sideA:'',sideB:'',hogde:'',merknad:'',lab:'auto'};
+  let w=d.w, hh=d.h, x=snap(h.b/2-d.w/2), y=snap(h.l/2-d.h/2);
+  if(FLATE[t]){ const n=S.objekt.filter(q=>q.hall===h.id&&FLATE[q.type]).length; w=Math.max(d.w,snap(h.b*0.3,50)); hh=Math.max(d.h,snap(h.l*0.3,50)); x=snap(Math.min(h.b-w,h.b*0.05+(n%3)*(w+h.b*0.03)),10); y=snap(Math.min(h.l-hh,h.l*0.05+Math.floor(n/3)%3*(hh+h.l*0.03)),10); }
+  const o={id:uid(),hall:h.id,type:t,x,y,w,h:hh,namn:t==='tekst'?'Ny tekst':'',kode:'',sideA:'',sideB:'',hogde:'',merknad:'',lab:'auto'};
   if(t==='tekst'){o.x=snap(h.b/2); o.y=snap(h.l/2);}
   S.objekt.push(o); selId=o.id; changed(); render(); renderInsp();
   const n=document.getElementById('o-namn'); if(n) n.focus();
@@ -795,51 +788,6 @@ document.getElementById('b-print').addEventListener('click',()=>window.print());
 twoStep(document.getElementById('b-new'),'Ny tom plan',()=>{pushUndo(); S=blank(); view=S.hallar[0].id; selId=null; selHall=null; changed(); render(); renderInsp();});
 twoStep(document.getElementById('b-demo'),'Tungesvik-start',()=>{pushUndo(); S=tbStart(); view='oversikt'; selId=null; selHall=null; changed(); render(); renderInsp();});
 
-/* ---------- tellestader ---------- */
-const tsList=document.getElementById('ts-list'), tsQ=document.getElementById('ts-q'), tsBerre=document.getElementById('ts-berre');
-function tsAlle(){return S.objekt.filter(o=>TELJE[o.type]);}
-function ledigPlass(h,o){
-  const w=o.w||260, hh=o.h||60, Fh=(h.b+2*Math.max(150,Math.max(h.b,h.l)*0.08))/55, gx=Math.max(w+70,Fh*10), gy=Math.max(hh+90,Fh*3), x0=Math.max(100,Fh*0.5), y0=Math.max(100,Fh*1.6), cols=Math.max(1,Math.floor((h.b-x0)/gx)), rows=Math.max(1,Math.floor((h.l-y0)/gy));
-  const andre=S.objekt.filter(x=>x.hall===h.id&&x.id!==o.id);
-  const fri=(x,y)=>andre.every(a=>x+w<=a.x||a.x+a.w<=x||y+hh<=a.y||a.y+a.h<=y);
-  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){const x=Math.round(x0+c*gx), y=Math.round(y0+r*gy); if(x+w<=h.b&&y+hh<=h.l&&fri(x,y)) return {x,y};}
-  return {x:snap(Math.max(0,h.b/2-w/2)),y:snap(Math.max(0,h.l/2-hh/2))};
-}
-function tsFlytt(o,hid,pos){
-  const h=hall(hid); if(!h||(o.hall===hid&&!pos)) return;
-  pushUndo(); let p;
-  if(pos){ p={x:snap(Math.min(Math.max(0,pos.x-o.w/2),Math.max(0,h.b-o.w))),y:snap(Math.min(Math.max(0,pos.y-o.h/2),Math.max(0,h.l-o.h)))}; }
-  else p=ledigPlass(h,o);
-  o.hall=hid; o.x=p.x; o.y=p.y; delete o.rot;
-  if(selId===o.id&&view!==hid) selId=null; changed(); render(); renderInsp();
-}
-function renderTS(){
-  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#ts-list select')) return;
-  const alle=tsAlle(), ute=alle.filter(o=>o.hall===TB_X).length, q=tsQ.value.trim().toLowerCase();
-  document.getElementById('ts-sum').textContent=alle.length?(alle.length-ute)+' av '+alle.length+' er plasserte i ein hall.':'Ingen tellestader i planen.';
-  const vis=alle.filter(o=>(!tsBerre.checked||o.hall===TB_X)&&(!q||(o.kode+' '+o.namn).toLowerCase().includes(q)));
-  const opt=[[TB_X,'– Ikkje plassert –']].concat(synleg().map(h=>[h.id,h.namn]));
-  const her=view!=='oversikt'&&hall(view);
-  tsList.innerHTML=vis.map(o=>'<li draggable="true" data-drag="'+esc(o.id)+'" class="'+(o.hall===TB_X?'ny':'')+'" title="'+(her&&o.hall!==view?'Trykk for å leggje i '+esc(her.namn)+', eller dra inn på teikninga':'Dra inn på teikninga eller på ein hall')+'"><button data-ts="'+esc(o.id)+'">'+esc(o.kode?o.kode+' · '+(o.namn||''):(o.namn||TYPES[o.type].n))+'<small>'+esc(o.hall===TB_X?'Ikkje plassert':(hall(o.hall)||{}).namn||'')+'</small></button>'
-    +'<select data-tsh="'+esc(o.id)+'" aria-label="Hall for '+esc(o.kode||o.namn)+'">'+opt.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===o.hall?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></li>').join('')
-    ||'<li class="hint">Ingen treff.</li>';
-}
-tsQ.addEventListener('input',renderTS); tsBerre.addEventListener('change',renderTS);
-tsList.addEventListener('change',e=>{const s=e.target.closest('[data-tsh]'); if(!s) return; const o=obj(s.dataset.tsh); s.blur(); if(o) tsFlytt(o,s.value);});
-tsList.addEventListener('click',e=>{const b=e.target.closest('[data-ts]'); if(!b) return; const o=obj(b.dataset.ts); if(!o) return;
-  if(view!=='oversikt'&&hall(view)&&o.hall!==view){ const hid=view; tsFlytt(o,hid); selId=o.id; render(); renderInsp(); statusEl.classList.remove('err'); statusEl.textContent=(o.kode||o.namn)+' lagd i '+hall(hid).namn; return; }
-  if(o.hall===TB_X){ statusEl.classList.remove('err'); statusEl.textContent='Opne ein hall først (fana øvst), og trykk så på tellestaden – eller dra han inn.'; return; }
-  view=o.hall; selId=o.id; selHall=null; render(); renderInsp();});
-/* dra frå lista inn på teikninga */
-let tsDrag=null;
-tsList.addEventListener('dragstart',e=>{const li=e.target.closest('[data-drag]'); if(!li) return; tsDrag=li.dataset.drag; e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain','ts:'+tsDrag);}catch(x){} });
-tsList.addEventListener('dragend',()=>{tsDrag=null; svg.querySelectorAll('.hallbox.drop').forEach(g=>g.classList.remove('drop'));});
-svg.addEventListener('dragover',e=>{ if(!tsDrag) return; e.preventDefault(); e.dataTransfer.dropEffect='move';
-  if(view==='oversikt'){ const g=e.target.closest&&e.target.closest('.hallbox'); svg.querySelectorAll('.hallbox.drop').forEach(x=>{if(x!==g) x.classList.remove('drop');}); if(g) g.classList.add('drop'); } });
-svg.addEventListener('drop',e=>{ if(!tsDrag) return; e.preventDefault(); const o=obj(tsDrag); tsDrag=null; if(!o) return;
-  if(view==='oversikt'){ const g=e.target.closest&&e.target.closest('.hallbox'); if(!g) return; tsFlytt(o,g.dataset.hid); statusEl.textContent=(o.kode||o.namn)+' lagd i '+hall(g.dataset.hid).namn; return; }
-  const p=pt(e); tsFlytt(o,view,{x:p.x,y:p.y}); selId=o.id; render(); renderInsp(); });
-
 /* ---------- search ---------- */
 const qEl=document.getElementById('q');
 function curQuery(){return qEl.value.trim().toLowerCase();}
@@ -861,12 +809,12 @@ S=load(); view='oversikt';
 (function(){
   const fra=/[?&]fra=varetelling/.test(location.search);
   try{
-    if(fra){ const raw=localStorage.getItem(INN); if(raw){ const d=JSON.parse(raw); if(valid(d)){ S=tbGammal(d)?tbStart():clean(d); delete S.demo; localStorage.setItem(KEY,JSON.stringify(S)); } localStorage.removeItem(INN); } sessionStorage.setItem(VTM,'1'); }
+    if(fra){ const raw=localStorage.getItem(INN); if(raw){ const d=JSON.parse(raw); if(valid(d)){ S=tbGammal(d)?tbStart():tbRydd(clean(d)); delete S.demo; localStorage.setItem(KEY,JSON.stringify(S)); } localStorage.removeItem(INN); } sessionStorage.setItem(VTM,'1'); }
   }catch(e){}
   const vt=fra||(()=>{try{return sessionStorage.getItem(VTM)==='1';}catch(e){return false;}})();
   document.getElementById('vtbar').hidden=!vt;
   document.getElementById('b-tilvt').hidden=vt;
-  if(vt&&synleg().length===1) view=synleg()[0].id;
+  if(vt&&S.hallar.length===1) view=S.hallar[0].id;
 })();
 function tilVaretelling(sporje){
   if(sporje&&!confirm('Dette tek planen i bruk i varetellinga på denne eininga og erstattar planen som er der no. Halde fram?')) return;
