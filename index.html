@@ -194,6 +194,9 @@ table.t tr.sum td{font-weight:800;border-top:2px solid var(--slate);border-botto
 #scanner .bot .btn{min-width:0;flex:1 1 40%;max-width:200px}
 #scanner [hidden]{display:none!important}
 .tbl{display:flex;flex-direction:column;gap:6px}
+.tbmr{display:grid;grid-template-columns:1fr auto 1fr auto 40px;gap:6px;align-items:center;margin-top:6px}
+.tbmr input{min-width:0;font-size:18px;text-align:center}
+.tbmr span{font-size:14px;color:#5D6B70}
 #tb-logo{height:36px;max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px 4px;flex:0 0 auto}
 #tb-logo[hidden]{display:none}
 #tb-logo:not([hidden]) + .ttl #tb-firma{display:none}
@@ -1806,6 +1809,81 @@ function tbMerkeHTML(){
     <input type="file" id="tb-logo-fil" accept="image/*" hidden><input type="file" id="tb-ikon-fil" accept="image/*" hidden></div>`;
 }
 
+/* ---------- mål-kalkulator: løpemeter og pakker (10.12) ----------
+   eining m      → «Stk × lengd»: 12 stk à 4,8 m + 5 stk à 3,6 m = 75,6 m
+   eining pk/eske/rull/sett → «Pakker + laus»: 3 pk + 40 laus stk, 100 per pk = 3,4 pk
+   eining stk    → «Pakker × stk»: 3 pk à 8 stk + 2 laus = 26 stk */
+function tbMalType(eining){ return eining === 'm' ? 'lm' : ['pk', 'eske', 'rull', 'sett'].includes(eining) ? 'pk' : eining === 'stk' ? 'pkstk' : null; }
+function tbMalKnapp(d){
+  const t = tbMalType(d.eining); if (!t) return '';
+  const tx = {lm:'Stk × lengd → m', pk:'Pakker + laus', pkstk:'Pakker × stk'}[t];
+  return `<button type="button" data-act="f-modus" data-v="mal" class="${d.modus === 'mal' ? 'on' : ''}">${tx}</button>`;
+}
+/* Lengd i meter frå varenamnet: «FURU 48X148X3600» → 3,6 · «SPIRORØR 1,15M» → 1,15 */
+function tbLengdFraNamn(namn){
+  const s = String(namn || '').toUpperCase();
+  const dim = s.match(/\d+(?:[.,]\d+)?(?:\s*[X×]\s*\d+(?:[.,]\d+)?){2,}/);
+  if (dim){ const tal = dim[0].split(/\s*[X×]\s*/).map(v => parseFloat(v.replace(',', '.'))); const l = tal[tal.length - 1]; if (l >= 600 && l <= 20000) return round2(l / 1000); }
+  const mm = s.match(/(\d+(?:[.,]\d+)?)\s?M(?![MA-ZÆØÅ])/);
+  if (mm){ const v = parseFloat(mm[1].replace(',', '.')); if (v > 0 && v <= 50) return v; }
+  return null;
+}
+function tbMalStart(d){
+  const it = d.key && CAT.items[d.key], std = (it && it.malStd) || {};
+  const l = std.l || tbLengdFraNamn(d.namn);
+  return {r:[{n:'', l:l == null ? '' : fmtIn(l)}], pk:'', laus:'', per:std.per ? fmtIn(std.per) : ''};
+}
+function tbMal(d){ if (!d.mal) d.mal = tbMalStart(d); return d.mal; }
+function tbMalAntal(d){
+  const t = tbMalType(d.eining), m = tbMal(d), N = v => { const x = parseNum(v); return isNaN(x) ? 0 : x; };
+  if (t === 'lm'){ let s = 0, ok = false; m.r.forEach(r => { const n = N(r.n), l = N(r.l); if (n > 0 && l > 0){ s += n * l; ok = true; } }); return ok ? round2(s) : null; }
+  if (t === 'pk'){ const pk = N(m.pk), laus = N(m.laus), per = N(m.per); if (!(pk > 0) && !(laus > 0)) return null; if (laus > 0 && !(per > 0)) return null; return Math.round((pk + (laus > 0 ? laus / per : 0)) * 1000) / 1000; }
+  if (t === 'pkstk'){ const pk = N(m.pk), per = N(m.per), laus = N(m.laus); if (pk > 0 && !(per > 0)) return null; const s = pk * per + laus; return s > 0 ? round2(s) : null; }
+  return null;
+}
+function tbMalResHTML(d){
+  const a = tbMalAntal(d), t = tbMalType(d.eining), m = tbMal(d);
+  if (a == null){
+    const hint = t === 'lm' ? 'Skriv tal stk og lengd i meter.' : t === 'pk' ? 'Skriv heile pakker, og laus stk med stk per pakke.' : 'Skriv pakker og stk per pakke, og eventuelt laus stk.';
+    return `<span class="muted small">${hint}</span>`;
+  }
+  let forkl = '';
+  if (t === 'lm') forkl = m.r.filter(r => parseNum(r.n) > 0 && parseNum(r.l) > 0).map(r => `${fmtIn(parseNum(r.n))} × ${fmtIn(parseNum(r.l))} m`).join(' + ');
+  if (t === 'pk') forkl = [parseNum(m.pk) > 0 ? `${fmtIn(parseNum(m.pk))} pk` : '', parseNum(m.laus) > 0 ? `${fmtIn(parseNum(m.laus))} laus ÷ ${fmtIn(parseNum(m.per))}` : ''].filter(Boolean).join(' + ');
+  if (t === 'pkstk') forkl = [parseNum(m.pk) > 0 ? `${fmtIn(parseNum(m.pk))} pk × ${fmtIn(parseNum(m.per))}` : '', parseNum(m.laus) > 0 ? `${fmtIn(parseNum(m.laus))} laus` : ''].filter(Boolean).join(' + ');
+  return `= <b style="font-size:24px">${qty(a)} ${esc(d.eining)}</b> <span class="small muted">(${esc(forkl)})</span>`;
+}
+function tbMalHTML(d){
+  const t = tbMalType(d.eining), m = tbMal(d);
+  const inp = (f, v, ph, id) => `<input ${id ? `id="${id}"` : ''} data-f="m.${f}" type="text" inputmode="decimal" value="${esc(v ?? '')}" placeholder="${ph}" autocomplete="off">`;
+  let h = '';
+  if (t === 'lm'){
+    h += `<div class="small" style="margin-bottom:6px">Tel stykka per lengd. Har same vara fleire lengder, legg til ei linje per lengd.</div>`;
+    h += m.r.map((r, i) => `<div class="tbmr">${inp('r.' + i + '.n', r.n, 'Stk', i === 0 ? 'tbm0' : '')}<span>stk à</span>${inp('r.' + i + '.l', r.l, 'Lengd')}<span>m</span>${m.r.length > 1 ? `<button type="button" class="btn" data-act="tb-mal-fjern" data-i="${i}" aria-label="Fjern lengda">✕</button>` : '<span></span>'}</div>`).join('');
+    h += `<button type="button" class="btn" data-act="tb-mal-rad" style="margin-top:6px">+ Ny lengd</button>`;
+  } else if (t === 'pk'){
+    h += `<div class="row2"><label>Heile ${esc(d.eining)}${inp('pk', m.pk, '0', 'tbm0')}</label><label>Laus stk${inp('laus', m.laus, '0')}</label></div><label>Stk per ${esc(d.eining)}${inp('per', m.per, 't.d. 100')}</label>`;
+  } else if (t === 'pkstk'){
+    h += `<div class="row2"><label>Pakker${inp('pk', m.pk, '0', 'tbm0')}</label><label>Stk per pakke${inp('per', m.per, 't.d. 8')}</label></div><label>Laus stk${inp('laus', m.laus, '0')}</label>`;
+  }
+  return `<div class="calc tbmal" style="border-style:solid;margin-top:12px">${h}<div id="tb-mal-res" style="margin-top:10px">${tbMalResHTML(d)}</div></div>`;
+}
+function tbMalSet(f, v){
+  const m = tbMal(draft), p = f.split('.');
+  if (p[0] === 'r'){ const r = m.r[+p[1]]; if (r) r[p[2]] = v; } else m[p[0]] = v;
+  const el = document.getElementById('tb-mal-res'); if (el) el.innerHTML = tbMalResHTML(draft);
+}
+/* Lagrar utrekninga på linja og hugsar lengd og stk per pakke for vara */
+function tbMalLagre(d){
+  const m = tbMal(d), t = tbMalType(d.eining), N = v => { const x = parseNum(v); return isNaN(x) ? null : x; };
+  const ut = {type:t, r:m.r.map(r => ({n:N(r.n), l:N(r.l)})).filter(r => r.n || r.l), pk:N(m.pk), laus:N(m.laus), per:N(m.per)};
+  if (d.fromCat && d.key && CAT.items[d.key]){
+    const it = CAT.items[d.key], std = {l:t === 'lm' && ut.r.length === 1 ? ut.r[0].l : (it.malStd && it.malStd.l) || null, per:ut.per || (it.malStd && it.malStd.per) || null};
+    if (stable(it.malStd || {}) !== stable(std)){ it.malStd = std; it.updatedAt = nowISO(); saveCat(false); }
+  }
+  return ut;
+}
+
 /* ------------------------------ ruting ------------------------------ */
 let route = {v:'kart', id:null};
 let draft = null;
@@ -1939,6 +2017,7 @@ function newDraft(sekId, src){
     const it = src.item;
     Object.assign(d, {key:it.k, fromCat:true, manuell:!!it.manuell, namn:it.namn, ean:(it.ean || [])[0] || '', varenr:it.varenr || '', pris:it.pris ?? '', innpris:it.innpris ?? '', mva:it.mva ?? d.mva, eining:it.eining || 'stk'});
     if (src.code && (it.ean || []).includes(src.code)) d.ean = src.code;
+    if (d.eining === 'm') d.modus = 'mal';
     if (it.prove && parseNum(it.prove.proveVekt) > 0){ d.modus = 'vekt'; d.vekt = {proveAntal:it.prove.proveAntal, proveVekt:it.prove.proveVekt, total:'', tara:'', unit:it.prove.unit || 'g'}; }
   } else if (src && src.text){
     const t = src.text.trim();
@@ -1948,7 +2027,7 @@ function newDraft(sekId, src){
 }
 function draftFromLine(l){
   return {sek:l.sek, id:l.id, key:l.key || null, fromCat:!!l.key && !!CAT.items[l.key], manuell:!!(l.key && CAT.items[l.key] && CAT.items[l.key].manuell), namn:l.namn, ean:l.ean || '', varenr:l.varenr || '', pris:l.pris, innpris:l.innpris ?? '', mva:l.mva, eining:l.eining || 'stk',
-    modus:l.modus || 'stk', antal:l.antal, vekt:l.vekt ? {...l.vekt} : {proveAntal:'10', proveVekt:'', total:'', tara:'', unit:'g'}, merknad:l.merknad || '', lagreICat:false, tid:l.tid, tellar:l.tellar};
+    modus:l.modus || 'stk', antal:l.antal, mal:l.mal ? {r:(l.mal.r && l.mal.r.length ? l.mal.r : [{n:'', l:''}]).map(r => ({n:r.n == null ? '' : fmtIn(r.n), l:r.l == null ? '' : fmtIn(r.l)})), pk:l.mal.pk == null ? '' : fmtIn(l.mal.pk), laus:l.mal.laus == null ? '' : fmtIn(l.mal.laus), per:l.mal.per == null ? '' : fmtIn(l.mal.per)} : null, vekt:l.vekt ? {...l.vekt} : {proveAntal:'10', proveVekt:'', total:'', tara:'', unit:'g'}, merknad:l.merknad || '', lagreICat:false, tid:l.tid, tellar:l.tellar};
 }
 function formHTML(d){
   const u = d.vekt.unit || 'g';
@@ -1970,8 +2049,8 @@ function formHTML(d){
     <div class="lbl">Mva-sats${d.mva == null || d.mva === '' ? ' <span style="color:var(--err);font-weight:600">– vel for denne vara (15 % mat og drikke, 25 % anna)</span>' : ''}</div>
     <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>
     <div class="lbl">Teljemåte</div>
-    <div class="seg"><button type="button" data-act="f-modus" data-v="stk" class="${d.modus === 'stk' ? 'on' : ''}">Tel</button><button type="button" data-act="f-modus" data-v="vekt" class="${d.modus === 'vekt' ? 'on' : ''}">Vekt → tal (skruar o.l.)</button></div>
-    ${d.modus === 'stk' ? `<div class="antal-row"><button type="button" class="btn" data-act="f-minus">−</button><input id="f-antal" data-f="antal" type="text" inputmode="decimal" value="${esc(fmtIn(d.antal))}" placeholder="0" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-act="f-plus">+</button></div>`
+    <div class="seg"><button type="button" data-act="f-modus" data-v="stk" class="${d.modus === 'stk' ? 'on' : ''}">Tel</button><button type="button" data-act="f-modus" data-v="vekt" class="${d.modus === 'vekt' ? 'on' : ''}">Vekt → tal (skruar o.l.)</button>${tbMalKnapp(d)}</div>
+    ${d.modus === 'mal' && tbMalType(d.eining) ? tbMalHTML(d) : d.modus === 'stk' || d.modus === 'mal' ? `<div class="antal-row"><button type="button" class="btn" data-act="f-minus">−</button><input id="f-antal" data-f="antal" type="text" inputmode="decimal" value="${esc(fmtIn(d.antal))}" placeholder="0" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-act="f-plus">+</button></div>`
       : `<div class="calc" style="border-style:solid;margin-top:12px">
           <div class="small"><b style="font-size:14px">1.</b> Vege ei prøve: tel opp nokre stk og vege dei.</div>
           <div class="row2"><label>Tal i prøva (${esc(d.eining)})<input data-f="v.proveAntal" type="text" inputmode="decimal" value="${esc(fmtIn(d.vekt.proveAntal))}"></label><label>Prøva veg (${u})<input data-f="v.proveVekt" id="f-prove" type="text" inputmode="decimal" value="${esc(fmtIn(d.vekt.proveVekt))}"></label></div>
@@ -1986,7 +2065,7 @@ function formHTML(d){
     ${d.id ? `<div class="btnrow"><button type="button" class="btn danger wide" data-act="f-delete">Slett linja</button></div>` : ''}
   </div>`;
 }
-function draftAntal(d){ return d.modus === 'vekt' ? vektAntal(d.vekt) : parseNum(d.antal); }
+function draftAntal(d){ return d.modus === 'vekt' ? vektAntal(d.vekt) : d.modus === 'mal' && tbMalType(d.eining) ? tbMalAntal(d) : parseNum(d.antal); }
 function updateCalc(){
   if (!draft) return;
   const d = draft;
@@ -2010,7 +2089,7 @@ function showForm(d, focus){
   fw.innerHTML = formHTML(d);
   $('#forslag').innerHTML = '';
   updateCalc();
-  const f = focus || (d.fromCat ? (isNaN(parseNum(d.pris)) ? '#f-pris' : (d.modus === 'vekt' ? (parseNum(d.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : '#f-antal')) : (d.namn ? '#f-pris' : '[data-f=namn]'));
+  const f = focus || (d.fromCat ? (isNaN(parseNum(d.pris)) ? '#f-pris' : (d.modus === 'vekt' ? (parseNum(d.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : d.modus === 'mal' && tbMalType(d.eining) ? '#tbm0' : '#f-antal')) : (d.namn ? '#f-pris' : '[data-f=namn]'));
   const el = $(f); if (el){ el.focus({preventScroll:true}); try{ el.select(); }catch(e){} }
   $('#vareform').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -2075,6 +2154,7 @@ function saveDraft(){
   const l = {id:d.id || uid(), sek:nySek, key:key || null, ean, varenr:String(d.varenr || '').trim(), namn, eining:d.eining, mva:+d.mva,
     pris:pris === null ? null : round2(pris), innpris:(parseNum(d.innpris) > 0 ? parseNum(d.innpris) : null), modus:d.modus, antal:antal,
     vekt:d.modus === 'vekt' ? {proveAntal:parseNum(d.vekt.proveAntal), proveVekt:parseNum(d.vekt.proveVekt), total:parseNum(d.vekt.total), tara:parseNum(d.vekt.tara) || 0, unit:d.vekt.unit} : null,
+    mal:d.modus === 'mal' && tbMalType(d.eining) ? tbMalLagre(d) : null,
     merknad:(d.merknad || '').trim(), tellar:old ? old.tellar : curTellar(), tid:old ? old.tid : now, updatedAt:now, deleted:false};
   if (old) l.endraAv = curTellar();
   if (old && nySek !== old.sek) l.flyttaFra = old.sek;
@@ -3949,7 +4029,9 @@ const ACT = {
   'velg-vare':el => { const it = CAT.items[el.dataset.k]; if (it) showForm(newDraft(route.id, {item:it})); $('#kode').value = ''; },
   'ny-vare':() => { const q = $('#kode').value; $('#kode').value = ''; showForm(newDraft(route.id, {text:q})); },
   'f-mva':el => { draft.mva = +el.dataset.v; document.querySelectorAll('[data-act=f-mva]').forEach(b => b.classList.toggle('on', b === el)); const lb = el.closest('.chips') && el.closest('.chips').previousElementSibling; if (lb && lb.classList.contains('lbl')) lb.textContent = 'Mva-sats'; updateCalc(); },
-  'f-modus':el => { draft.modus = el.dataset.v; if (draft.modus === 'stk' && draft.vekt && vektAntal(draft.vekt) > 0 && !(parseNum(draft.antal) > 0)) draft.antal = vektAntal(draft.vekt); showForm(draft, draft.modus === 'vekt' ? (parseNum(draft.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : '#f-antal'); },
+  'f-modus':el => { draft.modus = el.dataset.v; if (draft.modus === 'stk' && draft.vekt && vektAntal(draft.vekt) > 0 && !(parseNum(draft.antal) > 0)) draft.antal = vektAntal(draft.vekt); if (draft.modus === 'stk' && draft.mal && tbMalAntal(draft) > 0 && !(parseNum(draft.antal) > 0)) draft.antal = tbMalAntal(draft); showForm(draft, draft.modus === 'vekt' ? (parseNum(draft.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : draft.modus === 'mal' ? '#tbm0' : '#f-antal'); },
+  'tb-mal-rad':() => { const m = tbMal(draft); m.r.push({n:'', l:''}); showForm(draft, `[data-f="m.r.${m.r.length - 1}.n"]`); },
+  'tb-mal-fjern':el => { const m = tbMal(draft); m.r.splice(+el.dataset.i, 1); if (!m.r.length) m.r.push({n:'', l:''}); showForm(draft, '#tbm0'); },
   'f-vunit':el => { draft.vekt.unit = el.dataset.v; showForm(draft, '#f-total'); },
   'f-plus':() => { const n = parseNum(draft.antal) || 0; draft.antal = round2(n + 1); $('#f-antal').value = fmtIn(draft.antal); updateCalc(); },
   'f-minus':() => { const n = parseNum(draft.antal) || 0; draft.antal = Math.max(0, round2(n - 1)); $('#f-antal').value = fmtIn(draft.antal); updateCalc(); },
@@ -4082,11 +4164,11 @@ document.addEventListener('input', e => {
   if (t.id === 'cat-q'){ clearTimeout(suggTimer); suggTimer = setTimeout(() => renderCatList(t.value), 150); return; }
   const f = t.dataset.f; if (!f || !draft) return;
   const v = t.type === 'checkbox' ? t.checked : t.value;
-  if (f.startsWith('v.')) draft.vekt[f.slice(2)] = v; else draft[f] = v;
+  if (f.startsWith('v.')) draft.vekt[f.slice(2)] = v; else if (f.startsWith('m.')) tbMalSet(f.slice(2), v); else draft[f] = v;
   if (f === 'eining' && draft.modus === 'vekt') { showForm(draft, '#f-total'); return; }
   updateCalc();
 });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.f === 'eining' && draft){ draft.eining = t.value; if (draft.modus === 'vekt') showForm(draft, '#f-total'); else updateCalc(); } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.f === 'eining' && draft){ draft.eining = t.value; if (draft.modus === 'vekt') showForm(draft, '#f-total'); else if (draft.modus === 'mal'){ if (!tbMalType(draft.eining)) draft.modus = 'stk'; showForm(draft); } else showForm(draft); } });
 document.addEventListener('keydown', e => {
   if (Hurtig.on && Hurtig.item && !$('#scanner').hidden){
     if (/^[0-9]$/.test(e.key)){ e.preventDefault(); Hurtig.tast(e.key); return; }
