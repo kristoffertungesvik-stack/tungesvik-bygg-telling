@@ -643,7 +643,7 @@ function confirmBox(title, text, okLabel, onOk, danger){
 function nyTelling(id){
   const t = {id:String(id), v:1, oppretta:nowISO(),
     meta:{namn:'Varetelling '+id, perDato:todayISO(), firma:(PLAN && PLAN.bedrift) || '', orgnr:'', stad:'',
-          avanse:38, avanseOmr:{}, ukurans:0, ukuransTekst:'', updatedAt:OLD},
+          avanse:0, avanseOmr:{}, ukurans:0, ukuransTekst:'', updatedAt:OLD},
     avslutta:{status:false, av:'', tid:'', updatedAt:OLD},
     tellarar:{}, seksjonar:{}, rom:{}, status:{}, linjer:{}, dobbel:{}};
   DEFAULT_TELLARAR.forEach(n => { const k = 't-'+slug(n); t.tellarar[k] = {id:k, namn:n, updatedAt:OLD, deleted:false}; });
@@ -2829,7 +2829,7 @@ function hjSeksjon(id){
 <li>Gå til <b>Oppsett → Teljinga</b>.</li>
 <li>Set <b>Varebeholdning per dato</b> til 31.12. Datoen blir elles dagens dato når teljinga blir oppretta.</li>
 <li>Fyll inn firma, org.nr. og stad. Dei kjem på forsida av rapporten.</li>
-<li>Sjekk <b>bruttoavansen</b>: 38 % som standard. Du kan setje eigen avanse for kvar hall.</li>
+<li>Kostverdien er <b>kostprisen frå varelista</b>. Avansen er 0 %, så varer utan kostpris blir rekna til utsalspris eks. mva. Du kan setje avanse under Oppsett om du vil.</li>
 <li>Trykk <b>Lagre</b>. Under <b>Tellarar</b> legg du til namna på dei som skal telje.</li>
 <li>Under <b>Plan over bedrifta → Tellestader og mva-sats</b> vel du mva-sats for kvar tellestad. «Blanda» passar der det står både mat og andre varer.</li></ol>
 <h3>Deling mellom telefonar (valfritt)</h3><ol>
@@ -4059,6 +4059,7 @@ $('#view').innerHTML = '<div class="card muted">Opnar teljinga…</div>';
   if (!PLAN || PLAN.hallar.some(h => h.id === 'hS')){ await planApply(JSON.parse(JSON.stringify(TB_PLAN))); if (!T.meta.firma){ T.meta.firma = 'Tungesvik Bygg AS'; saveLocal(); } }
   else if (tbGamlePlan(PLAN)) await planApply(tbUtanGamle(PLAN));
   tbFjernPlassar(); tbSikreListepris();
+  if (!lsGet('tb-avanse0', false)){ if (parseNum(T.meta.avanse) === 38 && !Object.values(T.meta.avanseOmr || {}).some(v => v !== '' && v != null)){ T.meta.avanse = 0; T.meta.updatedAt = nowISO(); saveLocal(); } lsSet('tb-avanse0', true); }
   route = parseHash();
   const fraPlan = !STAFF && await planMottak();
   if (fraPlan && route.v !== 'kart'){ route = {v:'kart', id:null}; history.replaceState(null, '', location.pathname + location.search + '#kart'); }
