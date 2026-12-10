@@ -2778,7 +2778,7 @@ function kopleLenke(){
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 function parseKople(str){
-  const m = /#kople=([A-Za-z0-9_\-+/=]+)/.exec(String(str || ''));
+  const m = /[#?&]kople=([A-Za-z0-9_\-+/=]+)/.exec(String(str || ''));
   if (!m) return null;
   try{ const p = JSON.parse(b64ToUtf8(m[1].replace(/-/g, '+').replace(/_/g, '/'))); return p && typeof p === 'object' ? p : false; }catch(e){ return false; }
 }
@@ -2788,9 +2788,14 @@ function setKople(p){
   if (p.id) lsSet(LS.active, String(p.id));
 }
 function handleKople(){
-  const p = parseKople(location.hash);
+  let p = parseKople(location.hash), fraQ = false;
+  if (p === null){ p = parseKople(location.search); fraQ = p !== null; }
   if (p === null) return null;
-  history.replaceState(null, '', location.pathname + location.search);
+  const kode = (/[#?&]kople=([A-Za-z0-9_\-+/=]+)/.exec(location.hash + location.search) || [])[1] || '';
+  /* iPhone i Safari: lat koden bli verande i adressa, så appen på heimeskjermen (som har eige lager) koplar seg til sjølv første gong han blir opna */
+  if (IOS && !STANDALONE && p && p.t && kode){ history.replaceState(null, '', location.pathname + '?kople=' + kode); const mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.remove(); }
+  else if (!fraQ) history.replaceState(null, '', location.pathname + location.search);
+  if (fraQ && p && p.t && p.t === getToken()) return null;
   if (!p || !p.t) return 'feil';
   setKople(p); return 'ok';
 }
@@ -4140,7 +4145,7 @@ $('#view').innerHTML = '<div class="card muted">Opnar teljinga…</div>';
   render();
   if (kopla === 'ok') setTimeout(() => {
     toast('Telefonen er kopla til teljinga', 'ok');
-    if (IOS && !STANDALONE) openModal(`<h2>Kopla til ✓</h2><p>Du kan telje her i Safari no.</p><p><b>Vil du ha appen på heimeskjermen?</b> Trykk Del → «Legg til på Heim-skjerm». Opne han så frå heimeskjermen og trykk <b>«📷 Skann kople-koden»</b>, og skann QR-koden éin gong til. iPhone held appen på heimeskjermen åtskild frå Safari.</p><div class="btnrow"><button class="btn primary" data-act="kople-hint-ok">OK</button></div>`);
+    if (IOS && !STANDALONE) openModal(`<h2>Kopla til ✓</h2><p>Du kan telje her i Safari no.</p><p><b>Vil du ha appen på heimeskjermen?</b> Trykk Del → «Legg til på Heim-skjerm» <b>no</b>, før du går vidare. Appen på heimeskjermen koplar seg då til av seg sjølv. Spør han likevel om kople-koden, skann QR-koden éin gong til.</p><div class="btnrow"><button class="btn primary" data-act="kople-hint-ok">OK</button></div>`);
   }, 300);
   if (kopla === 'feil') setTimeout(() => toast('Lenka for kopling var ugyldig', 'err'), 300);
   if (ghOn()) syncNow(true);
