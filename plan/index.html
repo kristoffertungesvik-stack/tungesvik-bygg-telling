@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="../ikon-192.png">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="../ikon-192.png?v=tb2">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=tb2">
 <title>Planverktøy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,6 +132,7 @@ svg text{font-family:var(--display);fill:var(--ink)}
       <input type="file" id="importfile" accept=".json,application/json" hidden>
       <button class="btn" id="b-print">Skriv ut / PDF</button>
       <button class="btn danger" id="b-new">Ny tom plan</button>
+      <button class="btn" id="b-hent">⟳ Hent frå varetellinga</button>
       <button class="btn" id="b-demo">Tungesvik-start</button>
       <button class="btn" id="b-tilvt">Til varetellinga →</button>
       <select class="btn" id="b-sprak" aria-label="Språk"><option value="nn">Nynorsk</option><option value="nb">Bokmål</option></select>
@@ -830,6 +831,32 @@ window.TBP={get S(){return S;},set view(v){view=v;},render:()=>render(),changed:
 const spSel=document.getElementById('b-sprak'); spSel.value=SPRAK; spSel.addEventListener('change',()=>setSprak(spSel.value));
 render(); renderInsp();
 try{statusEl.textContent=localStorage.getItem(KEY)?'Planen er lasta frå denne maskina':'';}catch(e){}
+/* Planen som varetellinga på denne eininga bruker (delt med dei andre telefonane når deling er på) */
+function tbAppPlan(){
+  return new Promise(res=>{
+    let ferdig=false; const ut=v=>{ if(!ferdig){ ferdig=true; res(v); } };
+    try{
+      const r=indexedDB.open('tb-telling-db');
+      r.onupgradeneeded=()=>{ try{ r.transaction.abort(); }catch(e){} ut(null); };
+      r.onerror=()=>ut(null);
+      r.onsuccess=()=>{ const db=r.result; try{ if(!db.objectStoreNames.contains('kv')){ db.close(); return ut(null); }
+        const q=db.transaction('kv','readonly').objectStore('kv').get('plan'); q.onsuccess=()=>{ const v=q.result; db.close(); ut(v&&v.plan&&valid(v.plan)?v.plan:null); }; q.onerror=()=>{ db.close(); ut(null); };
+      }catch(e){ try{db.close();}catch(x){} ut(null); } };
+      setTimeout(()=>ut(null),4000);
+    }catch(e){ ut(null); }
+  });
+}
+async function tbHentFraApp(auto){
+  const p=await tbAppPlan();
+  if(!p||!p.objekt.length){ if(!auto){ statusEl.classList.add('err'); statusEl.textContent='Fann ingen plan i varetellinga på denne eininga.'; } return false; }
+  if(!auto) pushUndo();
+  S=tbRydd(clean(p)); delete S.demo; view='oversikt'; selId=null; selHall=null; changed(); render(); renderInsp();
+  const msg='Planen er henta frå varetellinga ('+S.objekt.length+' objekt)'; setTimeout(()=>{ statusEl.classList.remove('err'); statusEl.textContent=msg; },400);
+  return true;
+}
+twoStep(document.getElementById('b-hent'),'⟳ Hent frå varetellinga',()=>tbHentFraApp(false));
+/* Opna direkte (ikkje frå appen) og planverktøyet her er tomt: bruk planen frå varetellinga */
+if(!/[?&]fra=varetelling/.test(location.search)&&!S.objekt.length) tbHentFraApp(true);
 })();
 </script>
 </body>
