@@ -4217,7 +4217,10 @@ $('#view').innerHTML = '<div class="card muted">Opnar teljinga…</div>';
   await planLast();
   await loadTelling(lsGet(LS.active, null) || String(new Date().getFullYear()));
   if (STORE.migratedIds.includes(T.id)){ persistedUA = {}; saveLocal(true); }
-  if (!PLAN || PLAN.hallar.some(h => h.id === 'hS')){ await planApply(JSON.parse(JSON.stringify(TB_PLAN))); if (!T.meta.firma){ T.meta.firma = 'Tungesvik Bygg AS'; saveLocal(); } }
+  /* Standardplanen (tomme hallar) skal aldri gå føre den delte planen: han blir lagd inn som «gammal» og blir ikkje sendt ut */
+  const tbStd = () => ({...JSON.parse(JSON.stringify(TB_PLAN)), updatedAt:'2000-01-01T00:00:00.000Z'});
+  if (!PLAN || PLAN.hallar.some(h => h.id === 'hS')){ await planApply(tbStd(), {remote:true}); SYP.dirty = false; SYP.sha = null; await planLagreLokalt(); if (!T.meta.firma){ T.meta.firma = 'Tungesvik Bygg AS'; saveLocal(); } }
+  else if (!PLAN.objekt.length && PLAN.hallar.every(h => /^(Hall \d|Ute)$/.test(h.namn)) && (PLAN.updatedAt || '') > '2000-01-02'){ PLAN.updatedAt = '2000-01-01T00:00:00.000Z'; SYP.dirty = false; SYP.sha = null; await planLagreLokalt(); }
   else if (tbGamlePlan(PLAN)) await planApply(tbUtanGamle(PLAN));
   tbFjernPlassar(); tbSikreListepris();
   if (!lsGet('tb-avanse0', false)){ if (parseNum(T.meta.avanse) === 38 && !Object.values(T.meta.avanseOmr || {}).some(v => v !== '' && v != null)){ T.meta.avanse = 0; T.meta.updatedAt = nowISO(); saveLocal(); } lsSet('tb-avanse0', true); }
