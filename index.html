@@ -1605,7 +1605,7 @@ const Hurtig = {
   },
   sumTxt(){
     const d = this.item, a = parseNum(this.antal), p = parseNum(d.pris);
-    if (STAFF || !(a > 0) || isNaN(p)) return '';
+    if (!(a > 0) || isNaN(p)) return '';
     return '= ' + kr(round2(a * p)) + ' kr';
   },
   velMva(v){ if (!this.item) return; this.mva = +v; if (hurtigModus() === 'pluss') this.pluss(); else this.panel(); },
@@ -1633,7 +1633,7 @@ const Hurtig = {
     const gk = d.key ? 'K:' + d.key : (d.ean ? 'E:' + String(d.ean).replace(/\s+/g, '') : null);
     const dup = gk ? activeLines().filter(l => grpKey(l) === gk) : [];
     const pris = parseNum(d.pris);
-    const meta = [STAFF ? '' : (isNaN(pris) ? '<b style="color:#B3261E">manglar pris</b>' : kr(pris) + ' kr'), this.mva != null ? this.mva + ' % mva' : '', esc(d.eining || 'stk')].filter(Boolean).join(' · ');
+    const meta = [(isNaN(pris) ? '<b style="color:#B3261E">manglar pris</b>' : kr(pris) + ' kr'), this.mva != null ? this.mva + ' % mva' : '', esc(d.eining || 'stk')].filter(Boolean).join(' · ');
     const mvaVal = this.mva == null || m === 'tal' ? `<div class="hp-lbl">${this.mva == null ? '<b>Vel mva-sats</b> (15 % mat og drikke, 25 % anna)' : 'Mva-sats'}</div><div class="chips hp-chips">${MVA_SATSAR.map(x => `<button type="button" class="chip ${this.mva === x ? 'on' : ''}" data-act="hurtig-mva" data-v="${x}">${x} %</button>`).join('')}</div>` : '';
     const pad = m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${esc(d.eining || 'stk')}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
       <div class="hp-pad">${['7','8','9','4','5','6','1','2','3',',','0','del'].map(k => `<button type="button" data-act="hurtig-tast" data-v="${k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>
@@ -1944,7 +1944,7 @@ function viewKart(){
   h += `<div class="stats">
     <div class="stat"><b>${ferdig}/${sek.length}</b><span>seksjonar ferdige</span><div class="progress"><i style="width:${pct}%"></i></div></div>
     <div class="stat"><b>${lines.length}</b><span>varelinjer talde</span></div>
-    ${STAFF ? `<div class="stat"><b>${mine}</b><span>talt av deg</span></div>` : `<div class="stat"><b>${kr(inkl)}</b><span>kr inkl. mva</span></div>`}</div>`;
+    ${STAFF ? `<div class="stat"><b>${mine}</b><span>talt av deg</span></div>` : ''}<div class="stat"><b>${kr(inkl)}</b><span>kr inkl. mva</span></div></div>`;
   h += `<div class="btnrow" style="margin:0 0 12px"><button class="btn ochre big" data-act="scan-reol">📷 Skann reol-kode på tellelista</button></div>`;
   h += hallTabsHTML(st);
   h += `<div class="mapwrap ${mapZoom ? 'zoom' : ''}" id="mapwrap">${mapSVG(st)}</div>
@@ -1968,7 +1968,7 @@ function sekStatusHTML(id){
   const st = T.status[id], ls = activeLines(id); let inkl = 0; ls.forEach(l => inkl += lineCalc(l).inkl);
   const ferdig = st && st.ferdig;
   return `${ferdig ? `<span class="tag st2">Ferdig ${esc(fmtDT(st.tid))} · ${esc(st.av)}</span>` : (ls.length ? '<span class="tag st1">Påbyrja</span>' : '<span class="tag">Ikkje starta</span>')}
-    <span class="small muted"> ${ls.length} linjer${STAFF ? '' : ` · <b style="color:var(--txt)">${kr(inkl)} kr</b> inkl. mva`}</span>${ghOn() && ls.some(l => PEND.has(l.id)) ? ` <span class="tag warn">${ls.filter(l => PEND.has(l.id)).length} ventar på deling</span>` : ''}`;
+    <span class="small muted"> ${ls.length} linjer · <b style="color:var(--txt)">${kr(inkl)} kr</b> inkl. mva</span>${ghOn() && ls.some(l => PEND.has(l.id)) ? ` <span class="tag warn">${ls.filter(l => PEND.has(l.id)).length} ventar på deling</span>` : ''}`;
 }
 function viewSek(){
   const s = sekById(route.id);
@@ -2000,14 +2000,13 @@ function sekLiveHTML0(id){
   const rows = ls.map((l, i) => {
     const c = lineCalc(l); sum += c.inkl; per[l.mva] = (per[l.mva] || 0) + c.inkl;
     const utanPris = !(parseNum(l.pris) > 0);
-    const info = STAFF ? `${l.modus === 'vekt' ? 'vege · ' : ''}${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`
-      : `${qty(parseNum(l.antal))} ${esc(l.eining)}${l.modus === 'vekt' ? ' (vege)' : ''} × ${utanPris ? '<b style="color:var(--err)">manglar pris</b>' : kr(l.pris)} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
-    const right = STAFF ? `${qty(parseNum(l.antal))}<span>${esc(l.eining)}</span>` : `${kr(c.inkl)}<span>kr</span>`;
+    const info = `${qty(parseNum(l.antal))} ${esc(l.eining)}${l.modus === 'vekt' ? ' (vege)' : ''} × ${utanPris ? '<b style="color:var(--err)">manglar pris</b>' : kr(l.pris)} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
+    const right = `${kr(c.inkl)}<span>kr</span>`;
     return `<div class="line"><span class="nr">#${i + 1}</span><div class="mid"><b>${PEND.has(l.id) && ghOn() ? '<span title="Ventar på deling">⏳ </span>' : ''}${esc(l.namn)}</b><span>${info}</span></div><div class="sum">${right}</div>${locked() ? '' : `<button data-act="line-edit" data-id="${l.id}" aria-label="Endre">✎</button>`}</div>`;
   }).reverse();
   const perTxt = Object.keys(per).sort((a,b) => b - a).map(k => `${k} %: <b>${kr(per[k])}</b>`).join(' · ');
   return `<div class="card"><h2>Talde varer (${ls.length})</h2><div class="lines">${rows.join('')}</div>
-    ${STAFF ? '' : `<div class="small" style="margin-top:10px">${perTxt}</div><div style="margin-top:4px;font-weight:800">Sum seksjon: ${kr(sum)} kr inkl. mva</div>`}</div>`;
+    <div class="small" style="margin-top:10px">${perTxt}</div><div style="margin-top:4px;font-weight:800">Sum seksjon: ${kr(sum)} kr inkl. mva</div></div>`;
 }
 function newDraft(sekId, src){
   const s = sekById(sekId);
@@ -2078,7 +2077,6 @@ function updateCalc(){
   }
   const s = $('#f-sum'); if (!s) return;
   if (!(a > 0)) { s.innerHTML = `<span style="opacity:.8">Skriv inn mengd</span>`; return; }
-  if (STAFF) { s.innerHTML = `= <b>${qty(a)} ${esc(d.eining)}</b>${isNaN(p) && String(d.pris || '').trim() === '' ? ' <span style="opacity:.8;font-size:13px">· utan pris</span>' : ''}`; return; }
   if (isNaN(p)) { s.innerHTML = `${qty(a)} ${esc(d.eining)} – <span style="opacity:.8">manglar pris</span>`; return; }
   const c = lineCalc({antal:a, pris:p, mva:d.mva, innpris:d.innpris, sek:d.sek});
   s.innerHTML = `${qty(a)} ${esc(d.eining)} × ${kr(p)} = <b>${kr(c.inkl)} kr</b> <span style="opacity:.8;font-size:13px">${d.mva == null || d.mva === '' ? '· vel mva-sats' : 'inkl. ' + d.mva + ' % mva'}</span>`;
