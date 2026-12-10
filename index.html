@@ -193,6 +193,11 @@ table.t tr.sum td{font-weight:800;border-top:2px solid var(--slate);border-botto
 #scanner .bot .btn{min-width:0;flex:1 1 40%;max-width:200px}
 #scanner [hidden]{display:none!important}
 .tbl{display:flex;flex-direction:column;gap:6px}
+.tbg{display:grid;gap:8px}
+.tbgv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;border:1.5px solid var(--line,#D8D3C8);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff}
+.tbgv input{grid-row:span 2;width:20px;height:20px;margin:0}
+.tbgv span{grid-column:2;font-size:13px;color:#5D6B70}
+.tbgv.on{border-color:#263238;background:#F4F2EC}
 .tbv{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line,#D8D3C8);background:#fff;border-radius:10px;padding:9px 11px;cursor:pointer;font:inherit;color:inherit}
 .tbv[hidden]{display:none}
 .tbv.ok{background:#E7F4EA;border-color:#9CCBA8}
@@ -1660,9 +1665,11 @@ async function tbLastInn(file){
     const it = {varenr, ean, namn:S(x.namn).trim()}; const k = /^V[A-Za-z0-9-]{1,40}$/.test(x.k || '') ? x.k : catKey(it);
     /* Varene er ikkje knytte til ein plass: alle varer kan skannast og teljast overalt. */
     const plassar = [], po = {};
-    const ex = CAT.items[k];
-    CAT.items[k] = {...(ex && !ex.deleted ? ex : {}), k, varenr, ean:[...new Set([...ean, ...((ex && ex.ean) || [])])], namn:it.namn, pris:Nn(x.pris), innpris:Nn(x.innpris),
-      mva:[25, 15, 12, 0].includes(+x.mva) ? +x.mva : 25, eining:EININGAR.includes(x.eining) ? x.eining : 'stk', sek:plassar[0] || '', plassar, po, manuell:false, updatedAt:now, deleted:false};
+    const ex = CAT.items[k], mva = [25, 15, 12, 0].includes(+x.mva) ? +x.mva : 25;
+    /* listepris = prisen slik han står i Excel-lista (eks. mva). Fila har pris inkl. mva, så listeprisen blir rekna tilbake om han manglar. */
+    const pi = Nn(x.pris), listepris = x.listepris != null ? Nn(x.listepris) : (pi == null ? null : round2(pi / (1 + mva / 100)));
+    CAT.items[k] = {...(ex && !ex.deleted ? ex : {}), k, varenr, ean:[...new Set([...ean, ...((ex && ex.ean) || [])])], namn:it.namn, listepris, pris:tbPrisFra(listepris, mva), innpris:Nn(x.innpris),
+      mva, eining:EININGAR.includes(x.eining) ? x.eining : 'stk', sek:plassar[0] || '', plassar, po, manuell:false, updatedAt:now, deleted:false};
     if (ex && !ex.deleted) opp++; else ny++;
   });
   CAT.meta = {...(CAT.meta || {}), importert:now, kjelde:S(file.name), tal:arr.length};
@@ -1680,6 +1687,55 @@ function tbFjernPlassar(){
   Object.values(CAT.items).forEach(it => { if ((Array.isArray(it.plassar) && it.plassar.length) || it.sek){ it.plassar = []; it.po = {}; it.sek = ''; n++; } });
   if (n) saveCat(true);
   return n;
+}
+
+/* ---------- brutto / netto ----------
+   Netto: prisane i varelista er utan mva – appen legg på mva (pris inkl. mva = listepris × 1,25).
+   Brutto: prisane i varelista er med mva – dei blir brukte som dei står. */
+const LS_TB_GRUNNLAG = 'tb-prisgrunnlag';
+function tbGrunnlag(){ return lsGet(LS_TB_GRUNNLAG, 'netto') === 'brutto' ? 'brutto' : 'netto'; }
+function tbPrisFra(lp, mva){ if (lp == null || isNaN(lp)) return null; return tbGrunnlag() === 'netto' ? round2(lp * (1 + (+mva || 0) / 100)) : round2(lp); }
+/* Varer lasta inn før valet fanst, får listepris rekna tilbake frå prisen (dei vart lasta inn som netto) */
+function tbSikreListepris(){
+  let n = 0;
+  Object.values(CAT.items).forEach(it => { if (it.deleted || it.manuell || it.listepris != null) return; const p = parseNum(it.pris); if (isNaN(p)) return; it.listepris = round2(p / (1 + (+it.mva || 0) / 100)); n++; });
+  if (n) saveCat(true);
+}
+function tbSetGrunnlag(v){
+  v = v === 'brutto' ? 'brutto' : 'netto'; if (v === tbGrunnlag()) return;
+  const gamle = {}; Object.values(CAT.items).forEach(it => { gamle[it.k] = it.pris; });
+  lsSet(LS_TB_GRUNNLAG, v);
+  let nv = 0, nl = 0; const now = nowISO();
+  Object.values(CAT.items).forEach(it => { if (it.deleted || it.manuell || it.listepris == null) return; const np = tbPrisFra(it.listepris, it.mva); if (np !== it.pris){ it.pris = np; it.updatedAt = now; nv++; } });
+  /* talde linjer som har prisen frå varelista, får ny pris; linjer der prisen er retta for hand, blir ståande */
+  Object.values(T.linjer).forEach(l => { if (l.deleted || !l.key || !CAT.items[l.key]) return; const it = CAT.items[l.key]; if (parseNum(l.pris) === parseNum(gamle[l.key]) && it.pris !== gamle[l.key]){ l.pris = it.pris; l.updatedAt = now; nl++; } });
+  if (nv) saveCat(true); if (nl) saveLocal();
+  render();
+  toast(`Prisane blir no rekna som ${v === 'netto' ? 'netto (eks. mva) – mva blir lagt på' : 'brutto (inkl. mva)'}: ${nv} varer${nl ? `, ${nl} talde linjer` : ''} oppdaterte`, 'ok');
+}
+function tbGrunnlagHTML(){
+  const g = tbGrunnlag();
+  return `<div class="card"><h2>Prisane i varelista</h2>
+    <p class="small muted" style="margin-top:0">Vel om prisane i Excel-lista er med eller utan mva. Dette avgjer kva pris inkl. mva appen bruker i teljinga og rapporten. Kostprisen blir ikkje endra.</p>
+    <div class="tbg">
+      <label class="tbgv ${g === 'netto' ? 'on' : ''}"><input type="radio" name="tb-grunnlag" value="netto" ${g === 'netto' ? 'checked' : ''}><b>Netto</b><span>Prisane er <b>utan</b> mva. Appen legg på mva (100 kr → 125 kr).</span></label>
+      <label class="tbgv ${g === 'brutto' ? 'on' : ''}"><input type="radio" name="tb-grunnlag" value="brutto" ${g === 'brutto' ? 'checked' : ''}><b>Brutto</b><span>Prisane er <b>med</b> mva. Dei blir brukte som dei står (100 kr → 100 kr).</span></label>
+    </div>
+    <button class="btn wide" data-act="tb-csv" style="margin-top:10px">⬇ Last ned varelista som CSV (Excel)</button></div>`;
+}
+/* CSV for Excel: semikolon, desimalkomma, UTF-8 med BOM */
+function tbCSV(){
+  const n = v => v == null || v === '' || isNaN(+v) ? '' : String(round2(+v)).replace('.', ',');
+  const q = v => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const g = tbGrunnlag();
+  const rows = [['Varenr', 'Strekkode', 'Varenamn', 'Eining', 'Mva %', 'Listepris (' + (g === 'netto' ? 'netto, eks. mva' : 'brutto, inkl. mva') + ')', 'Pris eks. mva', 'Pris inkl. mva', 'Kostpris']];
+  Object.values(CAT.items).filter(it => !it.deleted).sort((a, b) => String(a.namn).localeCompare(String(b.namn), 'nb')).forEach(it => {
+    const inkl = parseNum(it.pris), eks = isNaN(inkl) ? null : round2(inkl / (1 + (+it.mva || 0) / 100));
+    rows.push([it.varenr || '', (it.ean || []).join(' '), it.namn, it.eining || 'stk', it.mva, n(it.listepris), n(eks), n(isNaN(inkl) ? null : inkl), n(it.innpris)]);
+  });
+  const txt = '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
+  download(`Tungesvik_varelista_${todayISO()}.csv`, new Blob([txt], {type:'text/csv;charset=utf-8'}));
+  toast(`Varelista er lasta ned (${rows.length - 1} varer)`, 'ok');
 }
 
 /* ------------------------------ ruting ------------------------------ */
@@ -2274,8 +2330,9 @@ function catStatsHTML(){
 function viewVarer(){
   return `<h1>Varelista frå kassa</h1>
   <div id="cat-stats">${catStatsHTML()}</div>
-  <div class="card" style="margin-top:12px"><h2>Tungesvik Bygg-varelista</h2><p class="small muted" style="margin-top:0">Last inn varelistefila (tungesvik-varelista.json). Varene får fast plass i tellestadene, og kostprisen blir brukt i rapporten. Fila blir verande på denne eininga og i det private data-repoet om deling er på.</p>
+  <div class="card" style="margin-top:12px"><h2>Tungesvik Bygg-varelista</h2><p class="small muted" style="margin-top:0">Last inn varelistefila (tungesvik-varelista.json). Alle varer kan skannast på alle tellestader, og kostprisen blir brukt i rapporten. Fila blir verande på denne eininga og i det private data-repoet om deling er på.</p>
     <button class="btn primary big wide" data-act="tb-velg">📂 Last inn varelistefil (.json)</button></div>
+  ${tbGrunnlagHTML()}
   <div class="card"><h2>Importer vareliste</h2>
     <p class="small muted" style="margin-top:0">Eksporter varene frå kassasystemet (t.d. PCKasse) (varenummer, varenamn, strekkode, utsalspris inkl. mva og mva/hovudgruppe) til Excel eller CSV, og vel fila her. Appen finn kolonnane sjølv, og du kan rette dei før import. Prisane vert så henta automatisk når ein skannar.</p>
     <button class="btn primary big wide" data-act="imp-velg">📥 Vel fil (Excel eller CSV)</button></div>
@@ -3648,6 +3705,7 @@ function planCardHTML(){
   </div>`;
 }
 document.addEventListener('change', async e => {
+  if (e.target && e.target.name === 'tb-grunnlag'){ tbSetGrunnlag(e.target.value); return; }
   if (e.target && e.target.id === 'tb-fil'){ const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await tbLastInn(f); return; }
   const t = e.target;
   if (t.id === 'plan-fil' && t.files && t.files[0]){
@@ -3797,6 +3855,7 @@ const ACT = {
   'hurtig':() => Hurtig.start(),
   'tb-tel':el => tbTel(el.dataset.k),
   'tb-velg':() => $('#tb-fil').click(),
+  'tb-csv':() => tbCSV(),
   'hurtig-modus':el => Hurtig.setModus(el.dataset.v),
   'hurtig-ok':() => Hurtig.lagre(),
   'hurtig-hopp':() => Hurtig.hopp(),
@@ -3999,7 +4058,7 @@ $('#view').innerHTML = '<div class="card muted">Opnar teljinga…</div>';
   if (STORE.migratedIds.includes(T.id)){ persistedUA = {}; saveLocal(true); }
   if (!PLAN || PLAN.hallar.some(h => h.id === 'hS')){ await planApply(JSON.parse(JSON.stringify(TB_PLAN))); if (!T.meta.firma){ T.meta.firma = 'Tungesvik Bygg AS'; saveLocal(); } }
   else if (tbGamlePlan(PLAN)) await planApply(tbUtanGamle(PLAN));
-  tbFjernPlassar();
+  tbFjernPlassar(); tbSikreListepris();
   route = parseHash();
   const fraPlan = !STAFF && await planMottak();
   if (fraPlan && route.v !== 'kart'){ route = {v:'kart', id:null}; history.replaceState(null, '', location.pathname + location.search + '#kart'); }
