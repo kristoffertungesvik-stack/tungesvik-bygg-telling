@@ -193,6 +193,14 @@ table.t tr.sum td{font-weight:800;border-top:2px solid var(--slate);border-botto
 #scanner .bot .btn{min-width:0;flex:1 1 40%;max-width:200px}
 #scanner [hidden]{display:none!important}
 .tbl{display:flex;flex-direction:column;gap:6px}
+#tb-logo{height:32px;max-width:84px;object-fit:contain;background:#fff;border-radius:6px;padding:2px 4px;flex:0 0 auto}
+#tb-logo[hidden]{display:none}
+.tbm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tbmb{display:flex;flex-direction:column;gap:6px}
+.tbmv{height:90px;border:1.5px dashed var(--line,#D8D3C8);border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden;padding:6px}
+.tbmv img{max-width:100%;max-height:100%;object-fit:contain}
+.tbmv.ik img{width:76px;height:76px;border-radius:16px}
+.tbmv span{font-size:13px;color:#5D6B70}
 .tbg{display:grid;gap:8px}
 .tbgv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;border:1.5px solid var(--line,#D8D3C8);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff}
 .tbgv input{grid-row:span 2;width:20px;height:20px;margin:0}
@@ -301,6 +309,8 @@ body.preview #app,body.preview #nav{display:none}
 .page{background:#fff;width:210mm;max-width:calc(100vw - 16px);min-height:200mm;margin:10px auto;padding:13mm 12mm;box-shadow:0 2px 10px rgba(0,0,0,.3);position:relative;overflow:hidden}
 .doc h1{font-size:17pt;margin:2mm 0 1mm;letter-spacing:.2px}
 .doc h2{font-size:11pt;margin:4mm 0 1.5mm;padding-bottom:1mm;border-bottom:1.5px solid #263238}
+.doc .rlogo{float:right;max-height:16mm;max-width:60mm;object-fit:contain;margin-left:4mm}
+.doc .llogo{display:block;max-height:9mm;max-width:45mm;object-fit:contain;margin-bottom:1.5mm}
 .doc .firm{font-size:8.5pt;letter-spacing:1.6px;font-weight:700;color:#37474F;text-transform:uppercase}
 .doc .sub{color:#444;font-size:9.5pt}
 .doc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -344,6 +354,7 @@ body.preview #app,body.preview #nav{display:none}
 <body>
 <div id="app">
   <header id="topbar">
+    <img id="tb-logo" alt="" hidden>
     <div class="ttl"><b id="tb-firma">VARETELLING</b><span id="tb-sub"></span></div>
     <button id="sync" class="av" data-act="sync-info" title="Deling">● Lokalt</button>
     <button id="tb-hjelp" class="pill-btn" data-act="hjelp" title="Brukarhandbok" aria-label="Brukarhandbok" style="padding:6px 10px;font-weight:700">?</button>
@@ -1738,6 +1749,57 @@ function tbCSV(){
   toast(`Varelista er lasta ned (${rows.length - 1} varer)`, 'ok');
 }
 
+/* ---------- logo og ikon (lagra på eininga) ---------- */
+const LS_TB_LOGO = 'tb-logo', LS_TB_IKON = 'tb-ikon';
+function tbLogo(){ const v = lsGet(LS_TB_LOGO, null); return typeof v === 'string' && v.startsWith('data:image/png;base64,') ? v : null; }
+function tbIkon(){ const v = lsGet(LS_TB_IKON, null); return typeof v === 'string' && v.startsWith('data:image/png;base64,') ? v : null; }
+function tbLogoImg(cls){ const l = tbLogo(); return l ? `<img class="${cls}" src="${l}" alt="">` : ''; }
+let tbBrandSist = '';
+function tbBrand(){
+  const l = tbLogo(), ik = tbIkon(), sig = (l || '').length + '|' + (ik || '').length + '|' + (l || '').slice(-24) + (ik || '').slice(-24);
+  if (sig === tbBrandSist) return; tbBrandSist = sig;
+  const img = document.getElementById('tb-logo');
+  if (img){ if (l){ img.src = l; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; } }
+  const lenk = (rel, std) => { let el = document.querySelector(`link[rel="${rel}"]`); if (!el){ el = document.createElement('link'); el.rel = rel; document.head.appendChild(el); } if (!el.dataset.std) el.dataset.std = el.getAttribute('href') || std; el.href = ik || el.dataset.std; };
+  lenk('icon', 'ikon-192.png'); lenk('apple-touch-icon', 'apple-touch-icon.png');
+}
+async function tbBilde(file, kind){
+  if (!file) return;
+  if (!/^image\//.test(file.type)) return toast('Vel ei biletfil (PNG, JPG eller SVG)', 'err');
+  if (file.size > 15e6) return toast('Biletet er for stort (over 15 MB)', 'err');
+  const url = URL.createObjectURL(file), img = new Image();
+  try{ await new Promise((ok, feil) => { img.onload = ok; img.onerror = feil; img.src = url; }); }
+  catch(e){ URL.revokeObjectURL(url); return toast('Klarte ikkje lese biletet', 'err'); }
+  const iw = img.naturalWidth || img.width || 512, ih = img.naturalHeight || img.height || 512;
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (kind === 'ikon'){
+    c.width = c.height = 512; const r = iw / ih;
+    if (r > 0.85 && r < 1.18){ const s = Math.max(512 / iw, 512 / ih); x.drawImage(img, (512 - iw * s) / 2, (512 - ih * s) / 2, iw * s, ih * s); }
+    else { x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512); const s = Math.min(440 / iw, 440 / ih); x.drawImage(img, (512 - iw * s) / 2, (512 - ih * s) / 2, iw * s, ih * s); }
+  } else {
+    const s = Math.min(1, 800 / iw, 300 / ih); c.width = Math.max(1, Math.round(iw * s)); c.height = Math.max(1, Math.round(ih * s)); x.drawImage(img, 0, 0, c.width, c.height);
+  }
+  URL.revokeObjectURL(url);
+  const data = c.toDataURL('image/png');
+  if (!lsSet(kind === 'ikon' ? LS_TB_IKON : LS_TB_LOGO, data)) return;
+  tbBrandSist = ''; tbBrand(); render();
+  toast(kind === 'ikon' ? 'Ikonet er lagra' : 'Logoen er lagra', 'ok');
+}
+function tbFjernBilde(kind){ lsSet(kind === 'ikon' ? LS_TB_IKON : LS_TB_LOGO, null); tbBrandSist = ''; tbBrand(); render(); toast(kind === 'ikon' ? 'Ikonet er fjerna' : 'Logoen er fjerna', 'ok'); }
+function tbMerkeHTML(){
+  const l = tbLogo(), ik = tbIkon();
+  return `<div class="card"><h2>Logo og ikon</h2>
+    <p class="small muted" style="margin-top:0">Logoen blir vist øvst i appen, i rapporten og på tellelistene. Ikonet blir brukt på fana i nettlesaren og når du legg appen til på heimeskjermen.</p>
+    <div class="tbm">
+      <div class="tbmb"><b>Logo</b><div class="tbmv">${l ? `<img src="${l}" alt="Logo">` : '<span>Ingen logo</span>'}</div>
+        <button class="btn" data-act="tb-logo-vel">📷 ${l ? 'Byt logo' : 'Legg inn logo'}</button>${l ? '<button class="btn" data-act="tb-logo-fjern">Fjern</button>' : ''}</div>
+      <div class="tbmb"><b>Ikon</b><div class="tbmv ik">${ik ? `<img src="${ik}" alt="Ikon">` : '<span>Standardikon</span>'}</div>
+        <button class="btn" data-act="tb-ikon-vel">📷 ${ik ? 'Byt ikon' : 'Legg inn ikon'}</button>${ik ? '<button class="btn" data-act="tb-ikon-fjern">Fjern</button>' : ''}</div>
+    </div>
+    <p class="tiny muted">Logo: helst breitt bilete, gjerne PNG utan bakgrunn. Ikon: kvadratisk bilete. Bileta blir lagra på denne eininga. Ligg appen alt på heimeskjermen, må du fjerne han og leggje han til på nytt for å få nytt ikon.</p>
+    <input type="file" id="tb-logo-fil" accept="image/*" hidden><input type="file" id="tb-ikon-fil" accept="image/*" hidden></div>`;
+}
+
 /* ------------------------------ ruting ------------------------------ */
 let route = {v:'kart', id:null};
 let draft = null;
@@ -1762,7 +1824,7 @@ function renderTop(){
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.nav === (route.v === 'sek' ? 'kart' : route.v)));
   updateSyncUI();
 }
-function render(){
+function render(){ try{ tbBrand(); }catch(e){}
   renderTop();
   const v = $('#view');
   if (STAFF && !['kart','sek','oppsett','hjelp'].includes(route.v)) route = {v:'kart', id:null};
@@ -2158,7 +2220,7 @@ async function buildRapport(){
   const ferdigN = S.sek.length - S.ikkjeFerdig.length;
   const D = dobbelGroups(), dOpenN = D.filter(g => !g.ok).length;
   let p1 = `<section class="page">${wm}
-    <div class="firm">${firmaLine}</div>
+    ${tbLogoImg('rlogo')}<div class="firm">${firmaLine}</div>
     <h1>Varetelling per ${esc(fmtLangDato(M.perDato))}</h1>
     <div class="sub">Spesifikasjon av varebeholdning med varens art, mengd med måleeining og verdi per vare (bokføringsforskrifta § 6-1)</div>
     <h2>Tellingsinformasjon</h2>
@@ -2197,7 +2259,7 @@ async function buildRapport(){
     </div></div>
     <div class="foot">Laga i Varetelling v${APP_VER} ${esc(fmtDT(nowISO()))}. Vedlegg: samandrag per telleliste og ${S.sek.length - S.tomme.length} tellelister med varelinjer.</div>
   </section>`;
-  let p2 = `<section class="page">${wm}<div class="firm">${firmaLine}</div><h1 style="font-size:14pt">Samandrag per telleliste</h1><div class="sub">${esc(M.namn)} · varebeholdning per ${esc(fmtDato(M.perDato))}</div>
+  let p2 = `<section class="page">${wm}${tbLogoImg('rlogo')}<div class="firm">${firmaLine}</div><h1 style="font-size:14pt">Samandrag per telleliste</h1><div class="sub">${esc(M.namn)} · varebeholdning per ${esc(fmtDato(M.perDato))}</div>
     <table style="margin-top:3mm"><thead><tr><th>Liste</th><th>Seksjon / plassering</th><th class="n">Linjer</th><th class="n">Inkl. mva</th><th class="n">Eks. mva</th><th class="n">Kostverdi</th><th>Talt av</th><th>Ferdig</th></tr></thead><tbody>
     ${S.sek.map(s => { const p = S.perSek[s.id], st = T.status[s.id]; return `<tr><td><b>${s.id}</b></td><td>${esc(s.namn)} <span class="meth">· ${esc(s.stad || '')}</span></td><td class="n">${p.n}</td><td class="n">${kr(p.inkl)}</td><td class="n">${kr(p.eks)}</td><td class="n">${kr(p.kost)}</td><td class="meth">${Object.keys(p.tellarar).map(n => esc(n.split(' ')[0])).join(', ') || '–'}</td><td class="meth">${st && st.ferdig ? esc(fmtDato(st.tid)) + ' ' + esc(fmtKl(st.tid)) + ' ' + esc((st.av || '').split(' ')[0]) : (p.n ? '<b>Ikkje merka ferdig</b>' : 'Ingen varer')}</td></tr>`; }).join('')}
     <tr class="sum"><td></td><td>Sum</td><td class="n">${t.n}</td><td class="n">${kr(t.inkl)}</td><td class="n">${kr(t.eks)}</td><td class="n">${kr(t.kost)}</td><td></td><td></td></tr>
@@ -2268,7 +2330,7 @@ function printLister(){
     const blanks = listerSel.type === 'varer' ? Math.max(listerSel.ekstra, listerSel.rader - items.length) : listerSel.rader;
     let n = 0;
     html += `<section class="page">
-      <div class="lh"><div><div class="firm">${esc(M.firma)} · Telleliste</div><div class="lnum">${s.id}</div><div style="font-size:13pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')} · ${esc(M.namn)}, varebeholdning per ${esc(fmtDato(M.perDato))}</div></div>
+      <div class="lh"><div>${tbLogoImg('llogo')}<div class="firm">${esc(M.firma)} · Telleliste</div><div class="lnum">${s.id}</div><div style="font-size:13pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')} · ${esc(M.namn)}, varebeholdning per ${esc(fmtDato(M.perDato))}</div></div>
       <div class="bc">${barcodeSVG('TB-' + s.id, {h:11, mw:.3, fs:2.6})}<div>Skann for å opne i appen</div></div></div>
       <div class="fld"><div>Talt av:</div><div>Dato:</div><div>Kl.:</div></div>
       <table><thead><tr><th class="c" style="width:7mm">Nr</th><th style="width:40mm">Strekkode</th><th style="width:20mm">Varenr.</th><th>Varetekst</th><th style="width:13mm">Eining</th><th class="n" style="width:20mm">Mengd</th><th style="width:30mm">Merknad / vekt</th></tr></thead><tbody>
@@ -3705,6 +3767,7 @@ function planCardHTML(){
   </div>`;
 }
 document.addEventListener('change', async e => {
+  if (e.target && (e.target.id === 'tb-logo-fil' || e.target.id === 'tb-ikon-fil')){ const f = e.target.files && e.target.files[0], kind = e.target.id === 'tb-ikon-fil' ? 'ikon' : 'logo'; e.target.value = ''; if (f) await tbBilde(f, kind); return; }
   if (e.target && e.target.name === 'tb-grunnlag'){ tbSetGrunnlag(e.target.value); return; }
   if (e.target && e.target.id === 'tb-fil'){ const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await tbLastInn(f); return; }
   const t = e.target;
@@ -3745,6 +3808,7 @@ function viewOppsett(){
   const extra = Object.values(T.seksjonar).filter(s => !s.deleted).sort((a,b) => a.id.localeCompare(b.id));
   return `<h1>Oppsett</h1>
   <div class="card"><h2>Språk</h2><div class="chips">${SPRAK_VAL.map(([k, t]) => `<button class="chip ${SPRAK === k ? 'on' : ''}" data-act="sprak" data-v="${k}">${t}</button>`).join('')}</div><p class="tiny muted">Gjeld denne eininga. Planverktøyet brukar same val.</p></div>
+  ${tbMerkeHTML()}
   <div class="card"><h2>Teljinga</h2>
     <label>Namn<input id="o-namn" type="text" value="${esc(M.namn)}" ${locked() ? 'disabled' : ''}></label>
     <label>Varebeholdning per dato<input id="o-per" type="date" value="${esc(M.perDato)}" ${locked() ? 'disabled' : ''}></label>
@@ -3856,6 +3920,10 @@ const ACT = {
   'tb-tel':el => tbTel(el.dataset.k),
   'tb-velg':() => $('#tb-fil').click(),
   'tb-csv':() => tbCSV(),
+  'tb-logo-vel':() => $('#tb-logo-fil').click(),
+  'tb-ikon-vel':() => $('#tb-ikon-fil').click(),
+  'tb-logo-fjern':() => tbFjernBilde('logo'),
+  'tb-ikon-fjern':() => tbFjernBilde('ikon'),
   'hurtig-modus':el => Hurtig.setModus(el.dataset.v),
   'hurtig-ok':() => Hurtig.lagre(),
   'hurtig-hopp':() => Hurtig.hopp(),
