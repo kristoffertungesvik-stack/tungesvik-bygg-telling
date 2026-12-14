@@ -2533,9 +2533,9 @@ function viewRapport(){
   }
   h += `<div class="card"><h2>Tellarar</h2>${Object.keys(S.perTellar).length ? `<dl class="kv">${Object.keys(S.perTellar).sort().map(n => `<dt>${esc(n)}</dt><dd>${S.perTellar[n]} linjer</dd>`).join('')}</dl>` : '<span class="muted small">Ingen linjer enno.</span>'}</div>`;
   h += `<div class="card"><h2>Dokument</h2>
-    <div class="btnrow"><button class="btn primary big" data-act="rapport-print">🖨 Rapport til revisor (PDF/utskrift)</button></div>
+    <div class="btnrow"><button class="btn primary big" data-act="rapport-print">🖨 Rapport til revisor (PDF/utskrift)</button><button class="btn big" data-act="rapport-lister">🖨 Berre tellelistene</button></div>
     <div class="btnrow"><button class="btn" data-act="excel">⬇ Excel til rekneskap</button><button class="btn" data-act="json-ut">⬇ Sikkerheitskopi (JSON)</button></div>
-    <p class="small muted" style="margin-bottom:0">Rapporten har forside med samandrag per mva-sats, verdsetjing, signaturfelt og alle tellelistene med varetekst, mengd, eining, pris og verdi per vare. Vel «Lagre som PDF» i utskriftsvindauget for å sende han til rekneskapsføraren.</p></div>`;
+    <p class="small muted" style="margin-bottom:0">Rapporten har forside med samandrag per mva-sats, verdsetjing, signaturfelt og alle tellelistene med varetekst, mengd, eining, pris og verdi per vare. Vel «Lagre som PDF» i utskriftsvindauget for å sende han til rekneskapsføraren. «Berre tellelistene» skriv ut éi side per seksjon med dei talde varene, utan forside og samandrag. Tomme lister til å fylle ut for hand finn du under <a href="#lister">Lister</a>.</p></div>`;
   h += `<div class="card"><h2>${locked() ? 'Opne teljinga att' : 'Avslutt teljinga'}</h2>${locked()
     ? `<p class="small muted">Teljinga er låst. Opnar du ho att, kan linjene endrast, og rapporten vert eit utkast igjen.</p><button class="btn danger" data-act="opne-telling">Opne att</button>`
     : `<p class="small muted">Når alt er talt: avslutt teljinga. Då vert alle linjer låste, og rapporten får dato og namnet ditt som avsluttar.</p><button class="btn ok big wide" data-act="avslutt">✓ Avslutt varetellinga</button>`}</div>`;
@@ -2569,7 +2569,7 @@ function showPreview(title, pagesHTML){
   root.scrollTop = 0;
 }
 function closePreview(){ document.body.classList.remove('preview'); $('#print-root').innerHTML = ''; if (showPreview.prevTitle) document.title = showPreview.prevTitle; showPreview.prevTitle = null; }
-async function buildRapport(){
+async function buildRapport(opt = {}){
   const S = summary(), t = S.tot, M = T.meta;
   const sum = await kontrollsum(S);
   const utkast = !locked();
@@ -2643,11 +2643,12 @@ async function buildRapport(){
       <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Signatur tellar</div><div>Kontrollert av</div><div>Dato</div></div>
     </section>`;
   });
+  if (opt.berreLister) return docStyleTag() + (lists || `<section class="page"><h1 style="font-size:14pt">Ingen tellelister med varer enno</h1><div class="sub">Tellelistene kjem med her når det er talt varer i seksjonane.</div></section>`);
   return docStyleTag() + p1 + p2 + lists;
 }
-async function rapportPrint(){
-  showPreview(`${T.meta.namn} – ${T.meta.firma || 'rapport'}`, '<section class="page">Lagar rapport…</section>');
-  const html = await buildRapport();
+async function rapportPrint(opt = {}){
+  showPreview(opt.berreLister ? `Tellelister ${T.meta.namn}` : `${T.meta.namn} – ${T.meta.firma || 'rapport'}`, `<section class="page">${opt.berreLister ? 'Lagar tellelistene…' : 'Lagar rapport…'}</section>`);
+  const html = await buildRapport(opt);
   $('#print-root .doc').innerHTML = html;
 }
 
@@ -4379,6 +4380,7 @@ const ACT = {
   },
   'sek-opne':() => { const id = route.id; T.status[id] = {ferdig:false, av:curTellar(), tid:nowISO(), updatedAt:nowISO()}; saveLocal(); render(); },
   'rapport-print':() => rapportPrint(),
+  'rapport-lister':() => rapportPrint({berreLister:true}),
   'pv-close':() => closePreview(),
   'pv-print':() => { try{ window.print(); }catch(e){ toast('Utskrift er ikkje tilgjengeleg her', 'err'); } },
   'excel':() => exportExcel(),
