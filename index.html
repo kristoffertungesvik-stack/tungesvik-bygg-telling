@@ -705,6 +705,7 @@ sprakStart();
 const APP_VER = '1.1';
 const MODUS = 'admin';
 const STAFF = MODUS === 'tilsett';
+const VIS_PRIS = !STAFF; /* tilsette ser ikkje prisar eller kronesummar – prisen blir likevel lagra på linja */
 const NAV_ITEMS = STAFF ? ['kart','oppsett'] : ['kart','rapport','analyse','lister','varer','oppsett'];
 const QR_URLS = ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
 const ZXING_URLS = ['https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js','https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'];
@@ -1872,8 +1873,8 @@ const Hurtig = {
     const d = this.item, n = parseNum(this.antal), p = parseNum(d.pris);
     const lm = d.lengd > 0 && tbMalType(d.eining) === 'lm', a = lm ? round2(n * d.lengd) : n;
     if (!(a > 0)) return '';
-    if (lm) return '= ' + qty(a) + ' lm' + (isNaN(p) ? '' : ' · ' + kr(round2(a * p)) + ' kr');
-    if (isNaN(p)) return '';
+    if (lm) return '= ' + qty(a) + ' lm' + (isNaN(p) || !VIS_PRIS ? '' : ' · ' + kr(round2(a * p)) + ' kr');
+    if (isNaN(p) || !VIS_PRIS) return '';
     return '= ' + kr(round2(a * p)) + ' kr';
   },
   velMva(v){ if (!this.item) return; this.mva = +v; if (hurtigModus() === 'pluss') this.pluss(); else this.panel(); },
@@ -1901,7 +1902,7 @@ const Hurtig = {
     const gk = d.key ? 'K:' + d.key : (d.ean ? 'E:' + String(d.ean).replace(/\s+/g, '') : null);
     const dup = gk ? activeLines().filter(l => grpKey(l) === gk) : [];
     const pris = parseNum(d.pris);
-    const meta = [(isNaN(pris) ? '<b style="color:#B3261E">manglar pris</b>' : kr(pris) + ' kr'), this.mva != null ? this.mva + ' % mva' : '', esc(einT(d.eining || 'stk'))].filter(Boolean).join(' · ');
+    const meta = [VIS_PRIS ? (isNaN(pris) ? '<b style="color:#B3261E">manglar pris</b>' : kr(pris) + ' kr') : '', this.mva != null ? this.mva + ' % mva' : '', esc(einT(d.eining || 'stk'))].filter(Boolean).join(' · ');
     const mvaVal = this.mva == null || m === 'tal' ? `<div class="hp-lbl">${this.mva == null ? '<b>Vel mva-sats</b> (15 % mat og drikke, 25 % anna)' : 'Mva-sats'}</div><div class="chips hp-chips">${MVA_SATSAR.map(x => `<button type="button" class="chip ${this.mva === x ? 'on' : ''}" data-act="hurtig-mva" data-v="${x}">${x} %</button>`).join('')}</div>` : '';
     const pad = m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${d.lengd > 0 && tbMalType(d.eining) === 'lm' ? 'bord à ' + esc(fmtIn(d.lengd)) + ' m' : esc(einT(d.eining || 'stk'))}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
       <div class="hp-pad">${['7','8','9','4','5','6','1','2','3',',','0','del'].map(k => `<button type="button" data-act="hurtig-tast" data-v="${k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>
@@ -2212,7 +2213,7 @@ function viewKart(){
   h += `<div class="stats">
     <div class="stat"><b>${ferdig}/${sek.length}</b><span>seksjonar ferdige</span><div class="progress"><i style="width:${pct}%"></i></div></div>
     <div class="stat"><b>${lines.length}</b><span>varelinjer talde</span></div>
-    ${STAFF ? `<div class="stat"><b>${mine}</b><span>talt av deg</span></div>` : ''}<div class="stat"><b>${kr(inkl)}</b><span>kr inkl. mva</span></div></div>`;
+    ${STAFF ? `<div class="stat"><b>${mine}</b><span>talt av deg</span></div>` : ''}${VIS_PRIS ? `<div class="stat"><b>${kr(inkl)}</b><span>kr inkl. mva</span></div>` : ''}</div>`;
   h += hallTabsHTML(st);
   h += `<div class="mapwrap ${mapZoom ? 'zoom' : ''}" id="mapwrap">${mapSVG(st)}</div>
     <div class="legend"><span><i style="background:#fff;border-color:#C9C4B8"></i>Ikkje starta</span><span><i style="background:rgba(242,170,30,.35);border-color:#D98A00"></i>Påbyrja</span><span><i style="background:rgba(46,139,71,.35);border-color:#2E8B47"></i>Ferdig</span>
@@ -2235,7 +2236,7 @@ function sekStatusHTML(id){
   const st = T.status[id], ls = activeLines(id); let inkl = 0; ls.forEach(l => inkl += lineCalc(l).inkl);
   const ferdig = st && st.ferdig;
   return `${ferdig ? `<span class="tag st2">Ferdig ${esc(fmtDT(st.tid))} · ${esc(st.av)}</span>` : (ls.length ? '<span class="tag st1">Påbyrja</span>' : '<span class="tag">Ikkje starta</span>')}
-    <span class="small muted"> ${ls.length} linjer · <b style="color:var(--txt)">${kr(inkl)} kr</b> inkl. mva</span>${ghOn() && ls.some(l => PEND.has(l.id)) ? ` <span class="tag warn">${ls.filter(l => PEND.has(l.id)).length} ventar på deling</span>` : ''}`;
+    <span class="small muted"> ${ls.length} linjer${VIS_PRIS ? ` · <b style="color:var(--txt)">${kr(inkl)} kr</b> inkl. mva` : ''}</span>${ghOn() && ls.some(l => PEND.has(l.id)) ? ` <span class="tag warn">${ls.filter(l => PEND.has(l.id)).length} ventar på deling</span>` : ''}`;
 }
 function viewSek(){
   const s = sekById(route.id);
@@ -2267,13 +2268,13 @@ function sekLiveHTML0(id){
   const rows = ls.map((l, i) => {
     const c = lineCalc(l); sum += c.inkl; per[l.mva] = (per[l.mva] || 0) + c.inkl;
     const utanPris = !(parseNum(l.pris) > 0);
-    const info = `${qty(parseNum(l.antal))} ${esc(einT(l.eining))}${l.modus === 'vekt' ? ' (vege)' : ''} × ${utanPris ? '<b style="color:var(--err)">manglar pris</b>' : kr(l.pris)} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
-    const right = `${kr(c.inkl)}<span>kr</span>`;
+    const info = `${qty(parseNum(l.antal))} ${esc(einT(l.eining))}${l.modus === 'vekt' ? ' (vege)' : ''}${VIS_PRIS ? ' × ' + (utanPris ? '<b style="color:var(--err)">manglar pris</b>' : kr(l.pris)) : ''} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
+    const right = VIS_PRIS ? `${kr(c.inkl)}<span>kr</span>` : `${qty(parseNum(l.antal))}<span>${esc(einT(l.eining))}</span>`;
     return `<div class="line${l.ukurant ? ' ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}"><span class="nr">#${i + 1}</span><div class="mid"><b>${PEND.has(l.id) && ghOn() ? '<span title="Ventar på deling">⏳ </span>' : ''}${esc(l.namn)}</b>${linjeTaggar(l)}<span>${info}</span></div><div class="sum">${right}</div>${locked() ? '' : `<button data-act="line-edit" data-id="${l.id}" aria-label="Endre">✎</button>`}</div>`;
   }).reverse();
   const perTxt = Object.keys(per).sort((a,b) => b - a).map(k => `${k} %: <b>${kr(per[k])}</b>`).join(' · ');
   return `<div class="card"><h2>Talde varer (${ls.length})</h2><div class="lines">${rows.join('')}</div>
-    <div class="small" style="margin-top:10px">${perTxt}</div><div style="margin-top:4px;font-weight:800">Sum seksjon: ${kr(sum)} kr inkl. mva</div></div>`;
+    ${VIS_PRIS ? `<div class="small" style="margin-top:10px">${perTxt}</div><div style="margin-top:4px;font-weight:800">Sum seksjon: ${kr(sum)} kr inkl. mva</div>` : ''}</div>`;
 }
 function newDraft(sekId, src){
   const s = sekById(sekId);
@@ -2309,8 +2310,8 @@ function formHTML(d){
          <label>Strekkode (om vara har det)<span class="search" style="margin-top:4px"><input data-f="ean" id="f-ean" type="text" inputmode="numeric" value="${esc(d.ean)}" autocomplete="off" placeholder="Ingen strekkode"><button type="button" class="btn" data-act="f-scan-ean" aria-label="Skann strekkoden">📷 Skann</button></span></label>
          ${d.id ? '' : '<div class="tiny muted" style="margin-top:4px">Vara vert lagra i varelista, så ho vert funnen neste gong nokon skannar eller søkjer på namnet.</div>'}`}
     ${dup.length ? `<div class="banner ${dupAnnan ? 'warn' : 'info'} small" style="margin:8px 0 0">⚠ <b>Alt talt:</b> ${dup.map(l => `<b>${l.sek}</b> ${qty(parseNum(l.antal))} ${esc(einT(l.eining))} (${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)})`).join(' · ')}.<br>${dupAnnan ? 'Pass på at du ikkje tel dei same varene to gonger.' : 'Ny mengd vert lagra som eiga linje.'}</div>` : ''}
-    <div class="row2">
-      <label>Pris inkl. mva (kr)${d.fromCat ? '' : ' – kan stå tom'}<input data-f="pris" id="f-pris" type="text" inputmode="decimal" value="${esc(fmtIn(d.pris))}" autocomplete="off" ${d.fromCat ? '' : 'placeholder="Veit ikkje"'}></label>
+    <div class="${VIS_PRIS ? 'row2' : ''}">
+      ${VIS_PRIS ? `<label>Pris inkl. mva (kr)${d.fromCat ? '' : ' – kan stå tom'}<input data-f="pris" id="f-pris" type="text" inputmode="decimal" value="${esc(fmtIn(d.pris))}" autocomplete="off" ${d.fromCat ? '' : 'placeholder="Veit ikkje"'}></label>` : ''}
       <label>Eining<select data-f="eining">${EININGAR.map(e => `<option value="${e}" ${e === d.eining ? 'selected' : ''}>${einT(e)}</option>`).join('')}</select></label>
     </div>
     <div class="lbl">Mva-sats${d.mva == null || d.mva === '' ? ' <span style="color:var(--err);font-weight:600">– vel for denne vara (15 % mat og drikke, 25 % anna)</span>' : ''}</div>
@@ -2346,6 +2347,7 @@ function updateCalc(){
   }
   const s = $('#f-sum'); if (!s) return;
   if (!(a > 0)) { s.innerHTML = `<span style="opacity:.8">Skriv inn mengd</span>`; return; }
+  if (!VIS_PRIS){ s.innerHTML = `<b>${qty(a)} ${esc(einT(d.eining))}</b>`; return; }
   if (isNaN(p)) { s.innerHTML = `${qty(a)} ${esc(einT(d.eining))} – <span style="opacity:.8">manglar pris</span>`; return; }
   const c = lineCalc({antal:a, pris:p, mva:d.mva, innpris:d.innpris, sek:d.sek});
   s.innerHTML = `${qty(a)} ${esc(einT(d.eining))} × ${kr(p)} = <b>${kr(c.inkl)} kr</b> <span style="opacity:.8;font-size:13px">${d.mva == null || d.mva === '' ? '· vel mva-sats' : 'inkl. ' + d.mva + ' % mva'}</span>`;
@@ -2356,7 +2358,7 @@ function showForm(d, focus){
   fw.innerHTML = formHTML(d);
   $('#forslag').innerHTML = '';
   updateCalc();
-  const f = focus || (d.fromCat ? (isNaN(parseNum(d.pris)) ? '#f-pris' : (d.modus === 'vekt' ? (parseNum(d.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : d.modus === 'mal' && tbMalType(d.eining) ? '#tbm0' : '#f-antal')) : (d.namn ? '#f-pris' : '[data-f=namn]'));
+  const f = focus || (d.fromCat ? (VIS_PRIS && isNaN(parseNum(d.pris)) ? '#f-pris' : (d.modus === 'vekt' ? (parseNum(d.vekt.proveVekt) > 0 ? '#f-total' : '#f-prove') : d.modus === 'mal' && tbMalType(d.eining) ? '#tbm0' : '#f-antal')) : (d.namn ? (VIS_PRIS ? '#f-pris' : '#f-antal') : '[data-f=namn]'));
   const el = $(f); if (el){ el.focus({preventScroll:true}); try{ el.select(); }catch(e){} }
   $('#vareform').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -2390,7 +2392,7 @@ function renderSugg(q){
   q = (q || '').trim();
   if (q.length < 2){ box.innerHTML = ''; return; }
   const hits = searchCat(q, 8);
-  box.innerHTML = hits.map(it => `<button class="sugg" data-act="velg-vare" data-k="${esc(it.k)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || [])[0] || '')}</span></span><span class="pr">${it.pris != null && it.pris !== '' ? kr(it.pris) : '–'}</span></button>`).join('')
+  box.innerHTML = hits.map(it => `<button class="sugg" data-act="velg-vare" data-k="${esc(it.k)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || [])[0] || '')}</span></span><span class="pr">${!VIS_PRIS ? esc(einT(it.eining || 'stk')) : it.pris != null && it.pris !== '' ? kr(it.pris) : '–'}</span></button>`).join('')
     + `<button class="sugg new" data-act="ny-vare"><span><b>+ Ny vare:</b> «${esc(q)}»</span><span class="pr">Manuelt</span></button>`;
 }
 function saveDraft(){
@@ -2433,7 +2435,7 @@ function saveDraft(){
   const fw = $('#formwrap'); if (fw) fw.innerHTML = '';
   $('#sek-live').innerHTML = sekLiveHTML(d.sek); $('#sek-status').innerHTML = sekStatusHTML(d.sek);
   if (nySek !== d.sek) toast(`Flytta til ${nySek}: ${qty(antal)} ${einT(l.eining)} ${namn}`, 'ok', {label:'Opne ' + nySek, fn:() => go('sek-' + nySek)});
-  else toast(`${old ? 'Endra' : 'Lagra'}: ${qty(antal)} ${einT(l.eining)} ${namn}${pris === null ? ' (utan pris)' : ''}`, 'ok');
+  else toast(`${old ? 'Endra' : 'Lagra'}: ${qty(antal)} ${einT(l.eining)} ${namn}${pris === null && VIS_PRIS ? ' (utan pris)' : ''}`, 'ok');
   const k = $('#kode'); if (k){ k.value = ''; k.focus({preventScroll:true}); }
   $('#addcard') && $('#addcard').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -3239,7 +3241,7 @@ function hjSeksjon(id){
 <li><b>Finn vara.</b> Trykk «📷 Skann strekkode» og skann vara. Har ho ingen strekkode, skriv namnet i søkefeltet og vel i lista.</li>
 <li><b>Skriv mengda</b> og trykk «Lagre linje» (eller Enter). Feltet er straks klart for neste vare.</li>
 <li><b>Skruar, muttrar o.l.:</b> vel «Vekt → tal». Tel opp 10 stk og vege dei, vege så alt saman. Appen reknar ut kor mange det er.</li>
-<li><b>Ny vare som ikkje finst:</b> skriv namnet, skann strekkoden om vara har det, skriv prisen om du veit han, og vel mva-sats.</li>
+<li><b>Ny vare som ikkje finst:</b> skriv namnet, skann strekkoden om vara har det, ${STAFF ? '' : 'skriv prisen om du veit han, '}og vel mva-sats.</li>
 <li><b>Feil?</b> Trykk ✎ på linja for å endre, flytte til ein annan reol eller slette.</li>
 <li><b>Ferdig med reolen:</b> trykk «✓ Ferdig med …». Reolen blir grøn på kartet.</li>
 <li><b>Sjå merket øvst før du går heim.</b> «✓ Alt delt» betyr at alt er trygt. Står det «⏳ ventar» eller «⚠ ikkje delt», er tala lagra på telefonen og blir sende når nettet er tilbake. Ikkje slett appen før det står «✓ Alt delt».</li></ol>`,
@@ -3289,8 +3291,8 @@ function hjSeksjon(id){
 <li>Lag rapporten og Excel-fila, og sjå at tala stemmer.</li>
 <li>Byt tilbake til den ekte teljinga og lag ny QR-kode.</li></ol>`,
 'hj-tel':`<h2>Slik tel du</h2>
-<p>Ei linje er éi vare på éin stad med mengd og pris. Same vare kan ha linjer på fleire reolar, og appen summerer dei i rapporten.</p>
-<div class="hj-flyt"><span>Opne seksjonen</span>→<span>Skann eller søk</span>→<span>Finst vara? Ja: namn og pris kjem. Nei: ny vare</span>→<span>Skriv mengda</span>→<span class="on">Lagre linje</span>→<span>neste vare … til ✓ Ferdig</span></div>
+<p>Ei linje er éi vare på éin stad med mengd${STAFF ? '' : ' og pris'}. Same vare kan ha linjer på fleire reolar, og appen summerer dei i rapporten.</p>
+<div class="hj-flyt"><span>Opne seksjonen</span>→<span>Skann eller søk</span>→<span>Finst vara? Ja: namn${STAFF ? '' : ' og pris'} kjem. Nei: ny vare</span>→<span>Skriv mengda</span>→<span class="on">Lagre linje</span>→<span>neste vare … til ✓ Ferdig</span></div>
 <h3>Vel kven du er</h3><p>Første gong spør appen «Kven tel?». Trykk namnet ditt, eller skriv det under «Anna namn». Namnet blir hugsa og står på kvar linje du lagrar. Byt med namneknappen øvst til høgre.</p>
 <h3>Opne rett tellestad</h3><p>Kartet viser planen over butikken eller bedrifta. Har de fleire hallar eller rom, vel du hall med knappane over kartet. Kvar tellestad har ein kode, t.d. A01.</p><ul>
 <li><b>Trykk på reolen</b> på kartet eller i lista under. <b>+ Større kart</b> gjer kartet lettare å treffe.</li>
@@ -3299,7 +3301,7 @@ function hjSeksjon(id){
 <li><b>Kamera:</b> trykk «📷 Skann strekkode» og hald strekkoden i ramma, 15–25 cm unna. «Lys» slår på lommelykta (der telefonen støttar det). Les han ikkje, trykk «Byt kamera». «Skriv inn» lukkar kameraet så du kan skrive koden.</li>
 <li><b>Handskannar:</b> skann rett inn i søkefeltet.</li>
 <li><b>Søk:</b> skriv namn${STAFF ? '' : ' eller varenummer'}, og vel vara i lista.</li></ul>
-<p>Finst vara i varelista, kjem namn, pris og mva-sats fram av seg sjølv, merkt «Frå kassa».</p>
+<p>Finst vara i varelista, kjem namn${STAFF ? '' : ', pris'} og mva-sats fram av seg sjølv, merkt «Frå kassa».</p>
 <h3>Hurtigteljing</h3><p>Trykk <b>⚡ Hurtigteljing</b> i seksjonen. Kameraet står på heile tida, så du slepp å trykkje «Skann» for kvar vare. Vel korleis skanningane skal teljast:</p><ul>
 <li><b>Skriv tal:</b> skann vara, skriv kor mange på talknappane og trykk <b>✓ Lagre</b>. Kameraet er klart for neste vare med ein gong.</li>
 <li><b>+1 per skanning:</b> skann kvar eining for seg. Kvar skanning legg 1 til på same linje, så sju skanningar av same vare blir 7 stk. Passar når det står få av kvar vare. Valet gjeld òg for handskannar og «📷 Skann éin».</li></ul>
@@ -3307,7 +3309,7 @@ function hjSeksjon(id){
 <h3>Legg inn ei ny vare</h3><ol>
 <li>Skriv <b>varenamnet</b>, gjerne med storleik, t.d. «Skrue 4x40 forsinka».</li>
 <li>Har vara strekkode, trykk <b>📷 Skann</b> ved feltet «Strekkode». Utan strekkode lar du feltet stå tomt.</li>
-<li>Skriv <b>prisen</b> inkl. mva om du veit han. Veit du ikkje, la feltet stå tomt. Administrator fyller han inn seinare.</li>
+${STAFF ? '' : '<li>Skriv <b>prisen</b> inkl. mva om du veit han. Veit du ikkje, la feltet stå tomt. Administrator fyller han inn seinare.</li>'}
 <li>Vel <b>mva-sats</b> og <b>eining</b>.</li></ol>
 <p>Vara blir lagra i varelista, så ho blir funnen neste gong nokon skannar eller søkjer på namnet.</p>
 <h3>Vel mva-sats</h3><p>Trykk 25 %, 15 %, 12 % eller 0 %. Tellestaden kan føreslå ein sats. Står han på «Blanda», vel du sats for kvar vare: 15 % for mat og drikke, 25 % for det meste anna. Varer frå varelista har alltid rett sats.</p>
@@ -3327,7 +3329,7 @@ function hjSeksjon(id){
 <h3>Lagre</h3><p>Trykk <b>Lagre linje</b> eller Enter. Linja kjem øvst i «Talde varer», og søkefeltet er klart for neste vare.</p>
 <h3>Same vare fleire stader</h3><p>Er vara alt talt, viser appen «⚠ Alt talt:» med reol, mengd, kven og klokkeslett. Det er rett når vara står fleire stader. Pass på at du ikkje tel dei same varene to gonger.</p>
 <h3>Endre, flytte eller slette ei linje</h3><p>Trykk ✎ på linja.</p><ul>
-<li><b>Endre:</b> rett mengd, pris eller mva-sats, og trykk <b>Lagre endring</b>.</li>
+<li><b>Endre:</b> rett mengd${STAFF ? '' : ', pris'} eller mva-sats, og trykk <b>Lagre endring</b>.</li>
 <li><b>Flytte:</b> vel ein annan seksjon under «Seksjon – vel ein annan for å flytte linja», og lagre.</li>
 <li><b>Slette:</b> trykk <b>Slett linja</b>. Ved ein feil trykkjer du <b>Angre</b> i meldinga nedst.</li></ul>
 <h3>Ferdig med seksjonen</h3><p>Trykk <b>✓ Ferdig med …</b> (koden for seksjonen du står i). Seksjonen blir grøn på kartet, og appen sender linjene med ein gong. Skal du leggje til meir etterpå, trykk <b>Opne att for å legge til</b>.</p>`,
@@ -3386,7 +3388,7 @@ ${STAFF ? '' : '<h3>Kvar tala ligg</h3><p>I repoet ligg teljinga i mappa <i>data
 <tr><td><b>Kameraet startar ikkje</b></td><td>Gje appen løyve til kameraet i nettlesaren (iPhone: Innstillingar → Safari → Kamera). Lukk andre appar som brukar kameraet. Bruk elles handskannar eller skriv strekkoden i søkefeltet.</td></tr>
 <tr><td><b>Kameraet les ikkje strekkoden</b></td><td>Hald telefonen 15–25 cm unna i godt lys, og hald strekkoden vassrett i ramma. Prøv «Byt kamera» – nokre telefonar startar med vidvinkelkameraet, som ikkje kan fokusere nært. Appen hugsar kameraet du vel.</td></tr>
 <tr><td><b>Strekkoden blir ikkje funnen</b></td><td>Vara manglar i varelista. Legg henne inn som ny vare, så blir ho funnen neste gong.</td></tr>
-<tr><td><b>Prisen er feil</b></td><td>Rett prisen i skjemaet før du lagrar. Det gjeld berre den linja.${STAFF ? '' : ' Rett prisen i varelista under Varer.'}</td></tr>
+${STAFF ? '' : '<tr><td><b>Prisen er feil</b></td><td>Rett prisen i skjemaet før du lagrar. Det gjeld berre den linja. Rett prisen i varelista under Varer.</td></tr>'}
 <tr><td><b>«⚠ ikkje delt» lenge</b></td><td>Sjekk nettet, trykk på merket og <b>Del no</b>. Tel vidare: linjene ligg trygt på telefonen.</td></tr>
 <tr><td><b>Ser ikkje det andre har talt</b></td><td>Appen hentar nytt kvart 45. sekund. Vent litt, eller trykk på merket og <b>Del no</b>.</td></tr>
 <tr><td><b>Talde i feil seksjon</b></td><td>Trykk ✎ på linja, vel rett seksjon og trykk <b>Lagre endring</b>.</td></tr>
