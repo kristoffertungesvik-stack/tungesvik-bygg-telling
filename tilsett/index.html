@@ -509,6 +509,8 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 .doc .dtag.ny{background:#DCEBFF;color:#0B57B5}
 .doc tr.ukur td{background:#F8F0FD;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc tr.ny td{background:#F0F6FF;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc .dtag.utanpris{background:#FDE2E0;color:#B3261E}
+.doc tr.utanpris td{background:#FFF1F0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 </head>
 <body>
@@ -1187,7 +1189,8 @@ function kodeFraLinje(c){
 }
 function ikkjeIVarelista(l){ const it = l.key && CAT.items[l.key]; return !it || !!it.manuell; }
 function linjeTaggar(l){ return `${l.ukurant ? '<span class="ltag ukur">Ukurant</span>' : ''}${ikkjeIVarelista(l) ? '<span class="ltag ny">Ikkje i varelista</span>' : ''}`; }
-function dokTaggar(l){ return `${l.ukurant ? '<span class="dtag ukur">UKURANT</span>' : ''}${ikkjeIVarelista(l) ? '<span class="dtag ny">IKKJE I VARELISTA</span>' : ''}`; }
+function dokTaggar(l){ return `${l.ukurant ? '<span class="dtag ukur">UKURANT</span>' : ''}${ikkjeIVarelista(l) ? '<span class="dtag ny">IKKJE I VARELISTA</span>' : ''}${utanPrisL(l) ? '<span class="dtag utanpris">MANGLAR PRIS</span>' : ''}`; }
+function utanPrisL(l){ return !(parseNum(l.pris) > 0); }
 /* Administrator: lagrar kodar som tellarane har kopla til varer, i den delte varelista */
 function kodarFraLinjer(){
   if (STAFF || !T || !T.linjer) return;
@@ -2593,7 +2596,7 @@ async function buildRapport(opt = {}){
       <tr><td>Talt av</td><td>${tellarar.length ? tellarar.map(n => `${esc(n)} (${S.perTellar[n]})`).join(', ') : '–'}</td></tr>
       <tr><td>Avslutta</td><td>${locked() ? esc(fmtDT(T.avslutta.tid)) + ' av ' + esc(T.avslutta.av) : '<b style="color:#B3261E">Ikkje avslutta (utkast)</b>'}</td></tr>
       <tr><td>Kontroll av dobbelttelling</td><td>${D.length ? `${D.length} varer er talde meir enn éin gong · ${D.length - dOpenN} kontrollerte${dOpenN ? ` · <b style="color:#B3261E">${dOpenN} ikkje kontrollerte</b>` : ''}` : 'Ingen varer er talde meir enn éin gong'}</td></tr>
-      ${t.utanPris ? `<tr><td>Linjer utan pris</td><td><b style="color:#B3261E">${t.utanPris} ${t.utanPris === 1 ? 'linje er verdsett' : 'linjer er verdsette'} til 0 kr</b></td></tr>` : ''}
+      ${t.utanPris ? `<tr><td>Linjer utan pris</td><td><b style="color:#B3261E">${t.utanPris} ${t.utanPris === 1 ? 'linje er verdsett' : 'linjer er verdsette'} til 0 kr</b><span class="dtag utanpris">MANGLAR PRIS</span></td></tr>` : ''}
       ${t.ukurN ? `<tr><td>Ukurante varer</td><td>${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'} merka ukurant, kostverdi ${kr(t.ukurKost)} kr<span class="dtag ukur">UKURANT</span></td></tr>` : ''}
       ${t.nyN ? `<tr><td>Ikkje i varelista</td><td>${t.nyN} ${t.nyN === 1 ? 'linje' : 'linjer'} lagt inn manuelt under teljinga<span class="dtag ny">IKKJE I VARELISTA</span></td></tr>` : ''}
       <tr><td>Kontrollsum</td><td style="font-family:monospace">${sum}</td></tr>
@@ -2636,7 +2639,7 @@ async function buildRapport(opt = {}){
       <div class="lh"><div><div class="firm">Telleliste · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum">${s.id}</div><div style="font-size:12pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div></div></div>
       <div class="sub" style="margin:2mm 0">Talt av: ${Object.keys(p.tellarar).map(n => esc(n) + ' (' + p.tellarar[n] + ')').join(', ')} · ${st && st.ferdig ? 'Ferdig ' + esc(fmtDT(st.tid)) + ' (' + esc(st.av) + ')' : 'Ikkje merka ferdig'}</div>
       <table><thead><tr><th class="c">Nr</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Pris inkl. mva</th><th class="c">Mva</th><th class="n">Sum inkl. mva</th><th>Talt av / tid</th></tr></thead><tbody>
-      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${kr(l.pris)}</td><td class="c">${esc(l.mva)} %</td><td class="n">${kr(c.inkl)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
+      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${utanPrisL(l) ? '–' : kr(l.pris)}</td><td class="c">${esc(l.mva)} %</td><td class="n">${kr(c.inkl)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
       ${Object.keys(per).sort((a,b) => b - a).map(k => `<tr class="sub"><td></td><td colspan="6">Sum ${k} % mva (eks. mva ${kr(per[k].eks)} · kost ${kr(per[k].kost)})</td><td class="n">${kr(per[k].inkl)}</td><td></td></tr>`).join('')}
       <tr class="sum"><td></td><td colspan="6">Sum ${s.id} – ${rows.length} linjer (eks. mva ${kr(p.eks)} · kostverdi ${kr(p.kost)})</td><td class="n">${kr(p.inkl)}</td><td></td></tr>
       </tbody></table>
@@ -2732,9 +2735,9 @@ async function exportExcel(){
   a2.push(['', 'Sum', '', '', t.n, t.inkl, t.eks, t.kost]);
   const ws2 = XLSX.utils.aoa_to_sheet(a2); ws2['!cols'] = [{wch:6},{wch:30},{wch:13},{wch:30},{wch:7},{wch:14},{wch:14},{wch:14},{wch:30},{wch:26}]; money(ws2, [5,6,7], 1);
   XLSX.utils.book_append_sheet(wb, ws2, 'Per telleliste');
-  const a3 = [['Liste', 'Linje', 'Seksjon', 'Varenr', 'EAN', 'Varetekst', 'Mengd', 'Eining', 'Pris inkl. mva', 'Mva %', 'Sum inkl. mva', 'Mva kr', 'Sum eks. mva', 'Kostmetode', 'Avanse %', 'Innkjøpspris', 'Kostverdi', 'Talt av', 'Tidspunkt', 'Teljemåte', 'Merknad', 'Ukurant', 'I varelista']];
-  S.sek.forEach(s => { S.rows.filter(r => r.l.sek === s.id).forEach(({l, c}, i) => a3.push([s.id, i + 1, s.namn, l.varenr || '', l.ean || '', l.namn, parseNum(l.antal), einT(l.eining), l.pris, l.mva, c.inkl, c.mva, c.eks, c.metode === 'I' ? 'Innkjøpspris' : 'Utsalspris − avanse', c.metode === 'I' ? '' : c.avanse, l.innpris || '', c.kost, l.tellar || '', fmtDT(l.tid), l.vekt ? vektTekst(l) : 'Talt', l.merknad || '', l.ukurant ? 'ja' : '', ikkjeIVarelista(l) ? 'nei' : 'ja'])); });
-  const ws3 = XLSX.utils.aoa_to_sheet(a3); ws3['!cols'] = [{wch:6},{wch:6},{wch:24},{wch:10},{wch:15},{wch:36},{wch:9},{wch:7},{wch:13},{wch:7},{wch:13},{wch:11},{wch:13},{wch:18},{wch:9},{wch:12},{wch:13},{wch:24},{wch:18},{wch:40},{wch:24},{wch:9},{wch:11}]; money(ws3, [8,10,11,12,15,16], 1);
+  const a3 = [['Liste', 'Linje', 'Seksjon', 'Varenr', 'EAN', 'Varetekst', 'Mengd', 'Eining', 'Pris inkl. mva', 'Mva %', 'Sum inkl. mva', 'Mva kr', 'Sum eks. mva', 'Kostmetode', 'Avanse %', 'Innkjøpspris', 'Kostverdi', 'Talt av', 'Tidspunkt', 'Teljemåte', 'Merknad', 'Ukurant', 'I varelista', 'Manglar pris']];
+  S.sek.forEach(s => { S.rows.filter(r => r.l.sek === s.id).forEach(({l, c}, i) => a3.push([s.id, i + 1, s.namn, l.varenr || '', l.ean || '', l.namn, parseNum(l.antal), einT(l.eining), l.pris, l.mva, c.inkl, c.mva, c.eks, c.metode === 'I' ? 'Innkjøpspris' : 'Utsalspris − avanse', c.metode === 'I' ? '' : c.avanse, l.innpris || '', c.kost, l.tellar || '', fmtDT(l.tid), l.vekt ? vektTekst(l) : 'Talt', l.merknad || '', l.ukurant ? 'ja' : '', ikkjeIVarelista(l) ? 'nei' : 'ja', utanPrisL(l) ? 'ja' : ''])); });
+  const ws3 = XLSX.utils.aoa_to_sheet(a3); ws3['!cols'] = [{wch:6},{wch:6},{wch:24},{wch:10},{wch:15},{wch:36},{wch:9},{wch:7},{wch:13},{wch:7},{wch:13},{wch:11},{wch:13},{wch:18},{wch:9},{wch:12},{wch:13},{wch:24},{wch:18},{wch:40},{wch:24},{wch:9},{wch:11},{wch:12}]; money(ws3, [8,10,11,12,15,16], 1);
   ws3['!autofilter'] = {ref:ws3['!ref']};
   XLSX.utils.book_append_sheet(wb, ws3, 'Alle varelinjer');
   const agg = new Map();
