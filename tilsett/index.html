@@ -738,11 +738,11 @@ const LS_PLAN_INN = 'tb-plan-inn', LS_PLAN_UT = 'tb-plan-ut';
 const GH_DEF = {owner:'', repo:'', branch:'main', dir:'data'};
 const OLD = '2000-01-01T00:00:00.000Z';
 const MVA_SATSAR = [25,15,12,0];
-const EININGAR = ['stk','pk','eske','kg','m','l','sett','rull','par'];
+const EININGAR = ['stk','pk','eske','kg','m','m2','l','sett','rull','par'];
 /* «m» blir lagra som før, men vist som «lm» (lengdemeter) */
-const EIN_VIS = {m:'lm'};
+const EIN_VIS = {m:'lm', m2:'m²'};
 const einT = e => EIN_VIS[e] || e;
-const normEin = e => { const x = String(e || '').trim().toLowerCase(); return /^(m|meter|lm|lengdemeter|l[øo]pemeter)$/.test(x) ? 'm' : x; };
+const normEin = e => { const x = String(e || '').trim().toLowerCase(); return /^(m|meter|lm|lengdemeter|l[øo]pemeter)$/.test(x) ? 'm' : /^(m2|m²|kvm|kvadratmeter)$/.test(x) ? 'm2' : x; };
 const DEFAULT_TELLARAR = [];
 const OMRADE = {X:'Ikkje i planen'};
 const OMR_ORDER = ['X'];
@@ -1207,7 +1207,7 @@ function kodeFraLinje(c){
 function ikkjeIVarelista(l){ const it = l.key && CAT.items[l.key]; return !it || !!it.manuell; }
 function linjeTaggar(l){ return `${l.ukurant ? '<span class="ltag ukur">Ukurant</span>' : ''}${ikkjeIVarelista(l) ? '<span class="ltag ny">Ikkje i varelista</span>' : ''}`; }
 function dokTaggar(l){ return `${l.ukurant ? '<span class="dtag ukur">UKURANT</span>' : ''}${ikkjeIVarelista(l) ? '<span class="dtag ny">IKKJE I VARELISTA</span>' : ''}${utanPrisL(l) ? '<span class="dtag utanpris">MANGLAR PRIS</span>' : ''}`; }
-function utanPrisL(l){ return !(parseNum(l.pris) > 0); }
+function utanPrisL(l){ return !(parseNum(l.pris) > 0) && !(parseNum(l.innpris) > 0); }
 /* Administrator: lagrar kodar som tellarane har kopla til varer, i den delte varelista */
 function kodarFraLinjer(){
   if (STAFF || !T || !T.linjer) return;
@@ -2292,8 +2292,8 @@ function sekLiveHTML0(id){
   const per = {}; let sum = 0;
   const rows = ls.map((l, i) => {
     const c = lineCalc(l); sum += c.inkl; per[l.mva] = (per[l.mva] || 0) + c.inkl;
-    const utanPris = !(parseNum(l.pris) > 0);
-    const info = `${qty(parseNum(l.antal))} ${esc(einT(l.eining))}${l.modus === 'vekt' ? ' (vege)' : ''}${VIS_PRIS ? ' × ' + (utanPris ? '<b style="color:var(--err)">manglar pris</b>' : kr(l.pris)) : ''} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
+    const utanPris = !(parseNum(l.pris) > 0), innP = parseNum(l.innpris) > 0;
+    const info = `${qty(parseNum(l.antal))} ${esc(einT(l.eining))}${l.modus === 'vekt' ? ' (vege)' : ''}${VIS_PRIS ? ' × ' + (utanPris ? (innP ? 'innpris ' + kr(l.innpris) : '<b style="color:var(--err)">manglar pris</b>') : kr(l.pris)) : ''} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
     const right = VIS_PRIS ? `${kr(c.inkl)}<span>kr</span>` : `${qty(parseNum(l.antal))}<span>${esc(einT(l.eining))}</span>`;
     return `<div class="line${l.ukurant ? ' ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}"><span class="nr">#${i + 1}</span><div class="mid"><b>${PEND.has(l.id) && ghOn() ? '<span title="Ventar på deling">⏳ </span>' : ''}${esc(l.namn)}</b>${linjeTaggar(l)}<span>${info}</span></div><div class="sum">${right}</div>${locked() ? '' : `<button data-act="line-edit" data-id="${l.id}" aria-label="Endre">✎</button>`}</div>`;
   }).reverse();
@@ -2505,7 +2505,7 @@ function summary(){
     const sk = sekById(l.sek); const o = sk ? sk.omr : 'X'; perOmr[o] = (perOmr[o] || 0) + c.kost;
     tot.n++; tot.inkl += c.inkl; tot.mva += c.mva; tot.eks += c.eks; tot.kost += c.kost;
     if (c.metode === 'I') tot.kostI += c.kost; else tot.kostA += c.kost;
-    if (!(parseNum(l.pris) > 0)) tot.utanPris++;
+    if (utanPrisL(l)) tot.utanPris++;
     if (l.modus === 'vekt') tot.vekt++;
     if (l.ukurant){ tot.ukurN++; tot.ukurKost += c.kost; }
     if (ikkjeIVarelista(l)) tot.nyN++;
@@ -2663,7 +2663,7 @@ async function buildRapport(opt = {}){
       <div class="lh"><div><div class="firm">Telleliste · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum">${s.id}</div><div style="font-size:12pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div></div></div>
       <div class="sub" style="margin:2mm 0">Talt av: ${Object.keys(p.tellarar).map(n => esc(n) + ' (' + p.tellarar[n] + ')').join(', ')} · ${st && st.ferdig ? 'Ferdig ' + esc(fmtDT(st.tid)) + ' (' + esc(st.av) + ')' : 'Ikkje merka ferdig'}</div>
       <table><thead><tr><th class="c">Nr</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Pris inkl. mva</th><th class="c">Mva</th><th class="n">Sum inkl. mva</th><th>Talt av / tid</th></tr></thead><tbody>
-      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${utanPrisL(l) ? '–' : kr(l.pris)}</td><td class="c">${esc(l.mva)} %</td><td class="n">${kr(c.inkl)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
+      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${parseNum(l.pris) > 0 ? kr(l.pris) : '–'}</td><td class="c">${esc(l.mva)} %</td><td class="n">${kr(c.inkl)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
       ${Object.keys(per).sort((a,b) => b - a).map(k => `<tr class="sub"><td></td><td colspan="6">Sum ${k} % mva (eks. mva ${kr(per[k].eks)} · kost ${kr(per[k].kost)})</td><td class="n">${kr(per[k].inkl)}</td><td></td></tr>`).join('')}
       <tr class="sum"><td></td><td colspan="6">Sum ${s.id} – ${rows.length} linjer (eks. mva ${kr(p.eks)} · kostverdi ${kr(p.kost)})</td><td class="n">${kr(p.inkl)}</td><td></td></tr>
       </tbody></table>
