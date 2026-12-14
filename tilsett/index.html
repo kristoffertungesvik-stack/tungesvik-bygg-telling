@@ -511,6 +511,23 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 .doc tr.ukur td{background:#F8F0FD;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc .dtag.utanpris{background:#FDE2E0;color:#B3261E}
 .doc tr.utanpris td{background:#FFF1F0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ---- Brukarvenleg: fortset, kort skjema, nettbrett ---- */
+.fortset{display:flex!important;align-items:center;justify-content:center;gap:6px;margin:0 0 12px;min-height:56px;font-size:17px}
+.fortset b{font-weight:800}
+.merk{margin-top:10px}
+.merk summary{cursor:pointer;color:var(--acc-d);font-weight:600;font-size:14.5px;list-style:none;padding:8px 0;display:inline-block}
+.merk summary::-webkit-details-marker{display:none}
+.merk[open] summary{color:var(--muted)}
+.merk input{width:100%}
+.f-meta{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+.f-meta span{background:var(--chip,#F2F2F7);border-radius:999px;padding:5px 11px;font-size:14px;font-weight:600}
+@media (min-width:1000px){
+  body[data-v="sek"] main, body[data-v="kart"] main{max-width:1240px}
+  .sek-grid, .kart-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+  .sek-v, .kart-v{position:sticky;top:70px;max-height:calc(100vh - 86px);overflow:auto;padding-bottom:8px;scrollbar-width:thin}
+  .kart-h .grp-h:first-child{margin-top:0}
+}
 </style>
 </head>
 <body>
@@ -1707,6 +1724,7 @@ const Scanner = {
    «+1 per skanning»: kvar skanning legg 1 til på linja for vara (same tellar, same seksjon).
    Same strekkode blir ikkje lesen på nytt før han har vore ute av biletet ei lita stund. */
 const LS_HURTIG = 'tb-hurtig';
+const LS_SIST_SEK = 'tb-sist-sek';
 function hurtigModus(){ return lsGet(LS_HURTIG, 'tal') === 'pluss' ? 'pluss' : 'tal'; }
 function hurtigModusHTML(){
   const m = hurtigModus();
@@ -2186,7 +2204,8 @@ function render(){ try{ tbBrand(); }catch(e){}
   if (STAFF && !['kart','sek','oppsett','hjelp'].includes(route.v)) route = {v:'kart', id:null};
   const views = {kart:viewKart, sek:viewSek, rapport:viewRapport, analyse:viewAnalyse, lister:viewLister, varer:viewVarer, oppsett:STAFF ? viewOppsettStaff : viewOppsett, hjelp:viewHjelp};
   v.innerHTML = storeFailHTML() + (views[route.v] || viewKart)();
-  if (route.v === 'sek') afterSek();
+  try{ document.body.dataset.v = route.v; }catch(e){}
+  if (route.v === 'sek'){ afterSek(); lsSet(LS_SIST_SEK, route.id); }
   if (route.v === 'varer') afterVarer();
 }
 function refreshLive(what){
@@ -2212,15 +2231,18 @@ function viewKart(){
     else if (!ghOn() && !lsGet(LS.hints, {}).lokal) h += `<div class="banner info">Teljinga vert lagra <b>berre på denne eininga</b>. Skal fleire telje samstundes på kvar sin telefon, slå på deling under <a href="#oppsett">Oppsett</a>. <button class="btn ghost small" data-act="hint-off" data-k="lokal" style="min-height:30px;padding:2px 8px">Skjul</button></div>`;
     if (!IDX.list.length) h += `<div class="banner warn">Varelista frå kassa er ikkje lasta inn enno, så prisane kjem ikkje automatisk. Last ho inn under <a href="#varer">Varer</a>. Du kan likevel telje med manuell pris.</div>`;
   }
+  const sist = lsGet(LS_SIST_SEK, ''), sistS = sist && sekById(sist);
+  if (sistS && !locked() && !(T.status[sist] && T.status[sist].ferdig)) h += `<button class="btn primary big wide fortset" data-act="sek" data-id="${esc(sist)}">▶ Fortset i <b>${esc(sist)}</b> ${esc(sistS.namn)}</button>`;
   const mine = lines.filter(l => l.tellar === curTellar()).length;
   h += `<div class="stats">
     <div class="stat"><b>${ferdig}/${sek.length}</b><span>seksjonar ferdige</span><div class="progress"><i style="width:${pct}%"></i></div></div>
     <div class="stat"><b>${lines.length}</b><span>varelinjer talde</span></div>
     ${STAFF ? `<div class="stat"><b>${mine}</b><span>talt av deg</span></div>` : ''}${VIS_PRIS ? `<div class="stat"><b>${kr(inkl)}</b><span>kr inkl. mva</span></div>` : ''}</div>`;
-  h += hallTabsHTML(st);
+  h += '<div class="kart-grid"><div class="kart-v">' + hallTabsHTML(st);
   h += `<div class="mapwrap ${mapZoom ? 'zoom' : ''}" id="mapwrap">${mapSVG(st)}</div>
     <div class="legend"><span><i style="background:#fff;border-color:#C9C4B8"></i>Ikkje starta</span><span><i style="background:rgba(242,170,30,.35);border-color:#D98A00"></i>Påbyrja</span><span><i style="background:rgba(46,139,71,.35);border-color:#2E8B47"></i>Ferdig</span>
     <span style="margin-left:auto"><button class="btn ghost" data-act="map-zoom" style="min-height:30px;padding:2px 8px">${mapZoom ? '− Mindre kart' : '+ Større kart'}</button></span></div>`;
+  h += '</div><div class="kart-h">';
   omrOrder().forEach(o => {
     const ss = sek.filter(s => s.omr === o); if (!ss.length) return;
     h += `<div class="grp-h">${omrNamn(o)}</div><div class="seklist">`;
@@ -2231,7 +2253,7 @@ function viewKart(){
     });
     h += `</div>`;
   });
-  return h;
+  return h + '</div></div>';
 }
 
 /* ------------------------------ SEKSJON ------------------------------ */
@@ -2245,7 +2267,7 @@ function viewSek(){
   const s = sekById(route.id);
   if (!s) return `<div class="card">Fann ikkje seksjonen «${esc(route.id)}». <a href="#kart">Til kartet</a></div>`;
   const st = T.status[s.id]; const ferdig = !!(st && st.ferdig);
-  let h = `<div class="btnrow" style="margin:0 0 8px"><a class="btn ghost" href="#kart" style="flex:0 0 auto;padding-left:4px">← Kart</a></div>
+  let h = `<div class="sek-grid"><div class="sek-v"><div class="btnrow" style="margin:0 0 8px"><a class="btn ghost" href="#kart" style="flex:0 0 auto;padding-left:4px">← Kart</a></div>
   <div class="card"><div class="sek-head"><span class="code">${s.id}</span><div><h1 style="margin:0 0 2px;font-size:19px">${esc(s.namn)}</h1><div class="small muted">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div><div id="sek-status" style="margin-top:6px">${sekStatusHTML(s.id)}</div></div></div></div>`;
   if (locked()) h += `<div class="banner ok">Teljinga er avslutta – linjene er låste.</div>`;
   else if (ferdig) h += `<div class="banner ok">Seksjonen er merka ferdig. <button class="btn" data-act="sek-opne" style="min-height:36px;margin-left:6px">Opne att for å legge til</button></div>`;
@@ -2257,11 +2279,11 @@ function viewSek(){
       <div class="tiny muted" style="margin-top:4px">Handskannar fungerer òg: skann rett inn i feltet.</div>
       <div id="forslag"></div><div id="formwrap">${draft && draft.sek === s.id ? formHTML(draft) : ''}</div></div>`;
   }
-  h += `<div id="sek-live">${sekLiveHTML(s.id)}</div>`;
+  h += `</div><div class="sek-h"><div id="sek-live">${sekLiveHTML(s.id)}</div>`;
   if (!locked()){
     h += ferdig ? '' : `<div class="btnrow"><button class="btn ok big wide" data-act="sek-ferdig">✓ Ferdig med ${esc(s.id)}</button></div>`;
   }
-  return h;
+  return h + '</div></div>';
 }
 function sekLiveHTML(id){ return sekLiveHTML0(id) + tbListeHTML(id); }
 function sekLiveHTML0(id){
@@ -2313,12 +2335,12 @@ function formHTML(d){
          <label>Strekkode (om vara har det)<span class="search" style="margin-top:4px"><input data-f="ean" id="f-ean" type="text" inputmode="numeric" value="${esc(d.ean)}" autocomplete="off" placeholder="Ingen strekkode"><button type="button" class="btn" data-act="f-scan-ean" aria-label="Skann strekkoden">📷 Skann</button></span></label>
          ${d.id ? '' : '<div class="tiny muted" style="margin-top:4px">Vara vert lagra i varelista, så ho vert funnen neste gong nokon skannar eller søkjer på namnet.</div>'}`}
     ${dup.length ? `<div class="banner ${dupAnnan ? 'warn' : 'info'} small" style="margin:8px 0 0">⚠ <b>Alt talt:</b> ${dup.map(l => `<b>${l.sek}</b> ${qty(parseNum(l.antal))} ${esc(einT(l.eining))} (${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)})`).join(' · ')}.<br>${dupAnnan ? 'Pass på at du ikkje tel dei same varene to gonger.' : 'Ny mengd vert lagra som eiga linje.'}</div>` : ''}
-    <div class="${VIS_PRIS ? 'row2' : ''}">
+    ${formEnkel(d) ? `<div class="f-meta"><span>${esc(einT(d.eining || 'stk'))}</span><span>${esc(d.mva)} % mva</span></div>` : `<div class="${VIS_PRIS ? 'row2' : ''}">
       ${VIS_PRIS ? `<label>Pris inkl. mva (kr)${d.fromCat ? '' : ' – kan stå tom'}<input data-f="pris" id="f-pris" type="text" inputmode="decimal" value="${esc(fmtIn(d.pris))}" autocomplete="off" ${d.fromCat ? '' : 'placeholder="Veit ikkje"'}></label>` : ''}
       <label>Eining<select data-f="eining">${EININGAR.map(e => `<option value="${e}" ${e === d.eining ? 'selected' : ''}>${einT(e)}</option>`).join('')}</select></label>
     </div>
     <div class="lbl">Mva-sats${d.mva == null || d.mva === '' ? ' <span style="color:var(--err);font-weight:600">– vel for denne vara (15 % mat og drikke, 25 % anna)</span>' : ''}</div>
-    <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>
+    <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>`}
     <div class="lbl">Teljemåte</div>
     <div class="seg"><button type="button" data-act="f-modus" data-v="stk" class="${d.modus === 'stk' ? 'on' : ''}">Tel</button><button type="button" data-act="f-modus" data-v="vekt" class="${d.modus === 'vekt' ? 'on' : ''}">Vekt → tal (skruar o.l.)</button>${tbMalKnapp(d)}</div>
     ${d.modus === 'mal' && tbMalType(d.eining) ? tbMalHTML(d) : d.modus === 'stk' || d.modus === 'mal' ? `<div class="antal-row"><button type="button" class="btn" data-act="f-minus">−</button><input id="f-antal" data-f="antal" type="text" inputmode="decimal" value="${esc(fmtIn(d.antal))}" placeholder="0" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-act="f-plus">+</button></div>`
@@ -2330,13 +2352,15 @@ function formHTML(d){
           <div class="seg small" style="margin-top:10px;max-width:220px"><button type="button" data-act="f-vunit" data-v="g" class="${u === 'g' ? 'on' : ''}">gram</button><button type="button" data-act="f-vunit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button></div>
           <div id="f-vcalc" style="margin-top:10px"></div></div>`}
     <label class="ukur-val"><input type="checkbox" data-f="ukurant" ${d.ukurant ? 'checked' : ''}><span><b>Ukurant</b><small>Skadd, gammal eller vanskeleg å selje</small></span></label>
-    <label>Merknad (valfritt)<input data-f="merknad" type="text" value="${esc(d.merknad)}" autocomplete="off"></label>
+    <details class="merk" ${d.merknad ? 'open' : ''}><summary>${d.merknad ? 'Merknad' : '+ Legg til merknad'}</summary><input data-f="merknad" type="text" value="${esc(d.merknad)}" autocomplete="off" placeholder="Valfritt"></details>
     ${d.id ? `<label>Seksjon – vel ein annan for å flytte linja<select data-f="flyttSek">${allSek().map(s => `<option value="${s.id}" ${s.id === (d.flyttSek || d.sek) ? 'selected' : ''}>${s.id} ${esc(s.namn)}</option>`).join('')}</select></label>` : ''}
-    <div class="sumline" id="f-sum"></div>
+    ${VIS_PRIS ? '<div class="sumline" id="f-sum"></div>' : ''}
     <div class="btnrow"><button type="button" class="btn primary big" data-act="f-save" style="flex:2">${d.id ? 'Lagre endring' : 'Lagre linje'}</button><button type="button" class="btn big" data-act="f-cancel">Avbryt</button></div>
     ${d.id ? `<div class="btnrow"><button type="button" class="btn danger wide" data-act="f-delete">Slett linja</button></div>` : ''}
   </div>`;
 }
+/* Tilsette: eining og mva kjem frå varelista, så skjemaet viser dei berre som merke */
+function formEnkel(d){ return STAFF && d.fromCat && d.mva != null && d.mva !== '' && EININGAR.includes(d.eining); }
 function draftAntal(d){ return d.modus === 'vekt' ? vektAntal(d.vekt) : d.modus === 'mal' && tbMalType(d.eining) ? tbMalAntal(d) : parseNum(d.antal); }
 function updateCalc(){
   if (!draft) return;
