@@ -1147,8 +1147,34 @@ function saveCat(base=false){
   if (base && !STAFF) scheduleSync();
 }
 function catKey(it){ return it.varenr ? 'V'+String(it.varenr).trim() : (it.ean && it.ean[0] ? 'E'+it.ean[0] : 'M'+uid()); }
+
+/* GS1-128-etikettar (t.d. Moelven på trelast): «(01)07040431808250(3112)000439»
+   (01) = GTIN-14 (varekoden), (311n) = lengd i meter med n desimalar. Gir {gtin, lengd} eller null. */
+function gs1(raw){
+  let s = String(raw || '').trim().replace(/^\][A-Za-z]\d/, '');
+  if (/^\(\d{2,4}\)/.test(s)) s = s.replace(/\s+/g, '').replace(/\((\d{2,4})\)/g, '\x1D$1');
+  s = s.replace(/^\x1D+/, '');
+  if (!/^0[12]\d{14}/.test(s) || s.length < 16) return null;
+  const fast = {'00':18, '01':14, '02':14, '11':6, '12':6, '13':6, '15':6, '16':6, '17':6, '20':2};
+  const out = {}; let i = 0;
+  while (i < s.length){
+    if (s[i] === '\x1D'){ i++; continue; }
+    const to = s.substr(i, 2), fire = s.substr(i, 4);
+    if (fast[to]){ out[to] = s.substr(i + 2, fast[to]); i += 2 + fast[to]; continue; }
+    if (/^3[1-6]\d\d$/.test(fire)){ out[fire] = s.substr(i + 4, 6); i += 10; continue; }
+    if (!/^(10|21|22|30|37|9\d)$/.test(to)) break;
+    const j = s.indexOf('\x1D', i + 2); out[to] = s.substring(i + 2, j < 0 ? s.length : j); i = j < 0 ? s.length : j + 1;
+  }
+  const g = out['01'] || out['02']; if (!g || !/^\d{14}$/.test(g)) return null;
+  const r = {gtin: g[0] === '0' ? g.slice(1) : g, lengd: null};
+  const lk = Object.keys(out).find(k => /^311\d$/.test(k));
+  if (lk && /^\d{6}$/.test(out[lk])){ const v = parseInt(out[lk], 10) / Math.pow(10, +lk[3]); if (v > 0 && v < 100) r.lengd = Math.round(v * 1000) / 1000; }
+  return r;
+}
+function erPallekode(raw){ const s = String(raw || '').trim().replace(/^\][A-Za-z]\d/, '').replace(/[()\s]/g, ''); return /^00\d{18}$/.test(s); }
 function lookupCode(code){
-  const c = String(code || '').trim().replace(/\s+/g, '');
+  const g1 = gs1(code);
+  const c = g1 ? g1.gtin : String(code || '').trim().replace(/\s+/g, '');
   if (!c) return null;
   return IDX.ean.get(c) || (/^\d+$/.test(c) ? IDX.eanNZ.get(c.replace(/^0+/, '')) : null) || IDX.varenr.get(c) || IDX.varenr.get(c.replace(/^0+/, '')) || kodeFraLinje(c) || null;
 }
@@ -1190,7 +1216,7 @@ function renderKK(q, code){
     : '<p class="small muted" style="margin:0">Fann ingen varer. Prøv eit anna ord, eller legg inn som ny vare.</p>';
 }
 function kopleKode(code, k, fraSkjema){
-  code = String(code || '').trim().replace(/\s+/g, '');
+  code = (gs1(code) || {}).gtin || String(code || '').trim().replace(/\s+/g, '');
   const it = CAT.items[k]; if (!code || !it) return false;
   const annan = lookupCode(code);
   if (annan && annan.k !== it.k){ toast('Koden høyrer alt til «' + annan.namn + '»', 'err'); return false; }
@@ -1726,7 +1752,9 @@ const Hurtig = {
     this.kode(codes[0]);
   },
   kode(raw){
-    const code = String(raw || '').trim(); if (!code) return;
+    let code = String(raw || '').trim(); if (!code) return;
+    if (erPallekode(code)) return this.msg('Pallekode (SSCC) – skann koden på sjølve vara', 'err');
+    const g1 = gs1(code); let lengd = null; if (g1){ code = g1.gtin; lengd = g1.lengd; }
     const id = hurtigReol(code);
     if (id){
       const s = sekById(id); if (!s) return this.msg('Ukjend reol-kode: ' + code, 'err');
@@ -1738,7 +1766,7 @@ const Hurtig = {
     if (/#kople=/.test(code)) return this.msg('Dette er ein kople-kode, ikkje ei vare', 'err');
     const it = lookupCode(code);
     if (!it){ Scanner.close(); ukjendKode(code); return; }
-    const d = newDraft(route.id, {item:it, code});
+    const d = newDraft(route.id, {item:it, code, lengd});
     if (d.modus === 'vekt'){ Scanner.close(); showForm(d); toast('Denne vara blir talt med vekt – fyll inn skjemaet'); return; }
     this.item = d; this.antal = '';
     this.mva = d.mva == null || d.mva === '' ? null : +d.mva;
@@ -1770,6 +1798,7 @@ const Hurtig = {
     if (this.mva == null) return this.msg('Vel mva-sats først', 'err');
     if (d.key) this.mvaMem[d.key] = this.mva;
     const l = this.nyLinje(d, antal, false);
+    if (d.lengd > 0 && tbMalType(d.eining) === 'lm'){ l.modus = 'mal'; l.mal = {type:'lm', r:[{n:antal, l:round2(d.lengd)}], pk:null, laus:null, per:null}; l.antal = round2(antal * d.lengd); saveLocal(); }
     this.sist = {id:l.id, pluss:false};
     this.item = null; this.pause = false; this.panel(); this.oppdater();
   },
@@ -1777,6 +1806,7 @@ const Hurtig = {
     const d = this.item; if (!d) return;
     if (locked()) return this.msg('Teljinga er avslutta', 'err');
     if (d.key) this.mvaMem[d.key] = this.mva;
+    if (d.lengd > 0 && tbMalType(d.eining) === 'lm') return this.plussLengd(d);
     let l = this.plussLinje(d);
     if (l){ l.antal = round2((parseNum(l.antal) || 0) + 1); l.updatedAt = nowISO(); saveLocal(); }
     else l = this.nyLinje(d, 1, true);
@@ -1784,25 +1814,46 @@ const Hurtig = {
     this.item = null; this.pause = false; this.panel(); this.oppdater();
     return l;
   },
+  /* «+1 per skanning» på ei lm-vare med lengd på etiketten: legg til eitt bord med den lengda */
+  plussLengd(d){
+    const t = curTellar(), gk = d.key ? 'K:' + d.key : 'E:' + String(d.ean || '').replace(/\s+/g, ''), L = round2(d.lengd);
+    let l = activeLines(route.id).find(x => x.pluss && x.tellar === t && x.modus === 'mal' && x.mal && grpKey(x) === gk);
+    if (!l){ l = this.nyLinje(d, 0, true); l.modus = 'mal'; l.mal = {type:'lm', r:[], pk:null, laus:null, per:null}; }
+    const r = l.mal.r.find(x => Math.abs(+x.l - L) < 0.001);
+    if (r) r.n = (+r.n || 0) + 1; else l.mal.r.push({n:1, l:L});
+    l.mal.r.sort((a, b) => b.l - a.l);
+    l.antal = round2(l.mal.r.reduce((a, x) => a + x.n * x.l, 0)); l.updatedAt = nowISO(); saveLocal();
+    this.sist = {id:l.id, pluss:true, lengd:L};
+    this.item = null; this.pause = false; this.panel(); this.oppdater();
+    return l;
+  },
   /* handskannar i søkjefeltet med «+1 per skanning» */
-  plussFraKode(it, code){
-    const d = newDraft(route.id, {item:it, code});
+  plussFraKode(it, code, lengd){
+    const d = newDraft(route.id, {item:it, code, lengd});
     if (d.modus === 'vekt') return false;
     let mva = d.mva == null || d.mva === '' ? null : +d.mva;
     if (mva == null){ const tidl = this.plussLinje(d); if (tidl) mva = +tidl.mva; else if (d.key && this.mvaMem[d.key] != null) mva = this.mvaMem[d.key]; }
     if (mva == null) return false;
-    if (!curTellar()){ velTellar(() => handleCode(code)); return true; }
+    if (!curTellar()){ velTellar(() => { if (!this.plussFraKode(it, code, lengd)) showForm(newDraft(route.id, {item:it, code, lengd})); }); return true; }
     const was = {item:this.item, mva:this.mva};
     this.item = d; this.mva = mva;
     const l = this.pluss();
     this.item = was.item; this.mva = was.mva;
     const k = $('#kode'); if (k){ k.value = ''; k.focus({preventScroll:true}); }
-    toast(`+1 ${l.namn} = ${qty(parseNum(l.antal))} ${einT(l.eining)}`, 'ok', {label:'Angre', fn:() => { this.sist = {id:l.id, pluss:true}; this.angre(); }});
+    const lm = d.lengd > 0 && l.modus === 'mal';
+    toast(`${lm ? '+' + qty(d.lengd) + ' m' : '+1'} ${l.namn} = ${qty(parseNum(l.antal))} ${einT(l.eining)}`, 'ok', {label:'Angre', fn:() => { this.sist = {id:l.id, pluss:true, lengd:lm ? round2(d.lengd) : null}; this.angre(); }});
     return true;
   },
   angre(){
     const s = this.sist; if (!s) return; const l = T.linjer[s.id]; if (!l || l.deleted) { this.sist = null; this.panel(); return; }
-    if (s.pluss && parseNum(l.antal) > 1){ l.antal = round2(parseNum(l.antal) - 1); l.updatedAt = nowISO(); saveLocal(); }
+    if (s.pluss && s.lengd && l.mal && (l.mal.r || []).length){
+      const r = l.mal.r.find(x => Math.abs(+x.l - s.lengd) < 0.001);
+      if (r){ r.n = (+r.n || 0) - 1; if (r.n <= 0) l.mal.r = l.mal.r.filter(x => x !== r); }
+      l.antal = round2(l.mal.r.reduce((a, x) => a + x.n * x.l, 0)); l.updatedAt = nowISO();
+      if (!l.mal.r.length){ l.deleted = true; l.endraAv = curTellar(); this.sist = null; }
+      saveLocal();
+    }
+    else if (s.pluss && parseNum(l.antal) > 1){ l.antal = round2(parseNum(l.antal) - 1); l.updatedAt = nowISO(); saveLocal(); }
     else { l.deleted = true; l.updatedAt = nowISO(); l.endraAv = curTellar(); saveLocal(); this.sist = null; }
     this.panel(); this.oppdater(); this.msg(s.pluss && !l.deleted ? '−1 ' + l.namn : 'Linja er sletta', 'ok');
   },
@@ -1818,8 +1869,11 @@ const Hurtig = {
     const s = $('#hp-sum'); if (s) s.innerHTML = this.sumTxt();
   },
   sumTxt(){
-    const d = this.item, a = parseNum(this.antal), p = parseNum(d.pris);
-    if (!(a > 0) || isNaN(p)) return '';
+    const d = this.item, n = parseNum(this.antal), p = parseNum(d.pris);
+    const lm = d.lengd > 0 && tbMalType(d.eining) === 'lm', a = lm ? round2(n * d.lengd) : n;
+    if (!(a > 0)) return '';
+    if (lm) return '= ' + qty(a) + ' lm' + (isNaN(p) ? '' : ' · ' + kr(round2(a * p)) + ' kr');
+    if (isNaN(p)) return '';
     return '= ' + kr(round2(a * p)) + ' kr';
   },
   velMva(v){ if (!this.item) return; this.mva = +v; if (hurtigModus() === 'pluss') this.pluss(); else this.panel(); },
@@ -1836,7 +1890,7 @@ const Hurtig = {
     const head = `<div class="hp-sek"><span class="code">${esc(route.id || '')}</span><b>${esc(s ? s.namn : '')}</b><button type="button" class="hp-who" data-act="hurtig-tellar" title="Byt tellar">👤 ${esc((curTellar() || '').split(' ')[0])}</button><button type="button" class="hp-x" data-act="scan-close" aria-label="Lukk kameraet">✕</button></div>`;
     if (!this.item){
       const l = this.sist && T.linjer[this.sist.id];
-      const sist = l && !l.deleted ? `<div class="hp-sist"><span>✓ ${this.sist.pluss ? '+1 ' : ''}<b>${esc(l.namn)}</b> = ${qty(parseNum(l.antal))} ${esc(einT(l.eining))}</span><button type="button" class="btn" data-act="hurtig-angre">${this.sist.pluss && parseNum(l.antal) > 1 ? '−1' : 'Angre'}</button></div>` : '';
+      const sist = l && !l.deleted ? `<div class="hp-sist"><span>✓ ${this.sist.pluss ? (this.sist.lengd ? '+1 bord (' + fmtIn(this.sist.lengd) + ' m) ' : '+1 ') : ''}<b>${esc(l.namn)}</b> = ${qty(parseNum(l.antal))} ${esc(einT(l.eining))}</span><button type="button" class="btn" data-act="hurtig-angre">${this.sist.pluss && (this.sist.lengd ? (l.mal && l.mal.r || []).reduce((a, x) => a + (+x.n || 0), 0) > 1 : parseNum(l.antal) > 1) ? '−1' : 'Angre'}</button></div>` : '';
       p.innerHTML = `<div class="hp-kort">${head}
         <div class="seg small hp-seg"><button type="button" data-act="hurtig-modus" data-v="tal" class="${m === 'tal' ? 'on' : ''}">Skriv tal</button><button type="button" data-act="hurtig-modus" data-v="pluss" class="${m === 'pluss' ? 'on' : ''}">+1 per skanning</button></div>
         ${sist || `<div class="hp-hint">${m === 'pluss' ? 'Skann kvar eining for seg. Kvar skanning blir +1.' : 'Skann ei vare, skriv kor mange og trykk Lagre.'}</div>`}
@@ -1849,7 +1903,7 @@ const Hurtig = {
     const pris = parseNum(d.pris);
     const meta = [(isNaN(pris) ? '<b style="color:#B3261E">manglar pris</b>' : kr(pris) + ' kr'), this.mva != null ? this.mva + ' % mva' : '', esc(einT(d.eining || 'stk'))].filter(Boolean).join(' · ');
     const mvaVal = this.mva == null || m === 'tal' ? `<div class="hp-lbl">${this.mva == null ? '<b>Vel mva-sats</b> (15 % mat og drikke, 25 % anna)' : 'Mva-sats'}</div><div class="chips hp-chips">${MVA_SATSAR.map(x => `<button type="button" class="chip ${this.mva === x ? 'on' : ''}" data-act="hurtig-mva" data-v="${x}">${x} %</button>`).join('')}</div>` : '';
-    const pad = m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${esc(einT(d.eining || 'stk'))}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
+    const pad = m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${d.lengd > 0 && tbMalType(d.eining) === 'lm' ? 'bord à ' + esc(fmtIn(d.lengd)) + ' m' : esc(einT(d.eining || 'stk'))}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
       <div class="hp-pad">${['7','8','9','4','5','6','1','2','3',',','0','del'].map(k => `<button type="button" data-act="hurtig-tast" data-v="${k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>
       <div class="btnrow hp-btns"><button type="button" class="btn big" data-act="hurtig-hopp">Hopp over</button><button type="button" class="btn primary big" data-act="hurtig-ok" style="flex:2">✓ Lagre</button></div>`
       : `<div class="btnrow hp-btns"><button type="button" class="btn big" data-act="hurtig-hopp">Hopp over</button></div>`;
@@ -2230,6 +2284,7 @@ function newDraft(sekId, src){
     Object.assign(d, {key:it.k, fromCat:true, manuell:!!it.manuell, namn:it.namn, ean:(it.ean || [])[0] || '', varenr:it.varenr || '', pris:it.pris ?? '', innpris:it.innpris ?? '', mva:it.mva ?? d.mva, eining:it.eining || 'stk'});
     if (src.code && (it.ean || []).includes(src.code)) d.ean = src.code;
     if (d.eining === 'm') d.modus = 'mal';
+    if (src.lengd > 0){ d.lengd = src.lengd; if (tbMalType(d.eining) === 'lm'){ d.modus = 'mal'; d.mal = {r:[{n:'', l:fmtIn(src.lengd)}], pk:'', laus:'', per:''}; } }
     if (it.prove && parseNum(it.prove.proveVekt) > 0){ d.modus = 'vekt'; d.vekt = {proveAntal:it.prove.proveAntal, proveVekt:it.prove.proveVekt, total:'', tara:'', unit:it.prove.unit || 'g'}; }
   } else if (src && src.text){
     const t = src.text.trim();
@@ -2311,15 +2366,17 @@ function afterSek(){
   if (k && !draft && matchMedia('(hover:hover)').matches) k.focus();
 }
 function handleCode(raw){
-  const code = String(raw || '').trim(); if (!code) return;
+  let code = String(raw || '').trim(); if (!code) return;
+  if (erPallekode(code)){ toast('Dette er ein pallekode (SSCC) – skann koden på sjølve vara', 'err'); const k0 = $('#kode'); if (k0) k0.value = ''; return true; }
+  const g1 = gs1(code); let lengd = null; if (g1){ code = g1.gtin; lengd = g1.lengd; }
   if (/#kople=/.test(code) || /^https?:\/\/\S+\/tilsett\/?$/.test(code)){ koplFraKode(code); return true; }
   const m = /^TB-([A-Z0-9-]+)$/i.exec(code) || (/[A-Z]/i.test(code) && code.length <= 14 && sekById(code.toUpperCase()) ? [0, code] : null);
   if (m){ const id = m[1].toUpperCase(); if (sekById(id)){ toast('Opnar ' + id + ' ' + sekById(id).namn); go('sek-' + id); return true; } }
   if (route.v !== 'sek'){ toast('Vel seksjon først – skann koden på tellelista eller trykk på kartet', 'err'); return; }
   const it = lookupCode(code);
   const k = $('#kode'); if (k) k.value = '';
-  if (it && hurtigModus() === 'pluss' && Hurtig.plussFraKode(it, code)) return true;
-  if (it) showForm(newDraft(route.id, {item:it, code}));
+  if (it && hurtigModus() === 'pluss' && Hurtig.plussFraKode(it, code, lengd)) return true;
+  if (it) showForm(newDraft(route.id, {item:it, code, lengd}));
   else {
     const hits = /^\d{6,14}$/.test(code) ? [] : searchCat(code, 8);
     if (hits.length === 1) showForm(newDraft(route.id, {item:hits[0]}));
@@ -4261,6 +4318,7 @@ const ACT = {
   'f-minus':() => { const n = parseNum(draft.antal) || 0; draft.antal = Math.max(0, round2(n - 1)); $('#f-antal').value = fmtIn(draft.antal); updateCalc(); },
   'f-save':() => saveDraft(),
   'f-scan-ean':() => Scanner.open(code => {
+    code = (gs1(code) || {}).gtin || code;
     const it = lookupCode(code);
     if (it && draft && !draft.id){ toast('Vara finst alt i varelista: ' + it.namn); showForm(newDraft(draft.sek, {item:it, code})); return; }
     if (draft){ draft.ean = code; const e = $('#f-ean'); if (e) e.value = code; const p = $('#f-pris'); if (p) p.focus(); }
