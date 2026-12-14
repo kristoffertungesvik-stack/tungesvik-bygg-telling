@@ -17,7 +17,7 @@
   --paper:#f2f4f1; --sheet:#fbfcfa; --ink:#18272b; --muted:#5d6c70; --line:#d3dbd8; --field:#ffffff;
   --wall:#1f2f33; --floor:#eef1ee; --gridc:#d9e0dd;
   --reol:#36525a; --reol-ink:#f4f7f6; --shelf:#c98a1a; --pall:#7a5230; --maskin:#5e6b8c; --cold:#7fb6c9;
-  --till:#c4122f; --till-ink:#ffffff; --sone:#3f8f8a; --hems:#a0742c; --overbygg:#4f6d8f; --good:#2b8a4b; --door:#fbfcfa;
+  --till:#c4122f; --till-ink:#ffffff; --sone:#3f8f8a; --hems:#a0742c; --overbygg:#4f6d8f; --rom:#fbf8f0; --good:#2b8a4b; --door:#fbfcfa;
   --sel:#1d6fd6; --hit:#e0a100; --danger:#b3261e;
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --body:"Barlow","Segoe UI",Arial,sans-serif;
@@ -27,7 +27,7 @@
   --paper:#0f1719; --sheet:#152023; --ink:#e3ebe9; --muted:#9aaaae; --line:#2b393c; --field:#1b282b;
   --wall:#d9e3e1; --floor:#1b2629; --gridc:#26353a;
   --reol:#8fb3bc; --reol-ink:#0f1719; --shelf:#e6a93c; --pall:#c08a5a; --maskin:#9aa8cf; --cold:#4d8ea3;
-  --till:#ff5c74; --till-ink:#1a0a0d; --sone:#5fb7b0; --hems:#d6a65a; --overbygg:#8fb0d6; --good:#5cc882; --door:#152023;
+  --till:#ff5c74; --till-ink:#1a0a0d; --sone:#5fb7b0; --hems:#d6a65a; --overbygg:#8fb0d6; --rom:#22302f; --good:#5cc882; --door:#152023;
   --sel:#6aa8ff; --hit:#ffcc4d; --danger:#ff8a80; color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -85,6 +85,7 @@ svg text{font-family:var(--display);fill:var(--ink)}
 .t-hems{fill:var(--hems);fill-opacity:.16;stroke:var(--hems);stroke-dasharray:14 6}
 .t-overbygg{fill:var(--overbygg);fill-opacity:.12;stroke:var(--overbygg);stroke-dasharray:3 5}
 .hems-t{fill:var(--hems);font-weight:700} .overbygg-t{fill:var(--overbygg);font-weight:700}
+.t-rom{fill:var(--rom);stroke:var(--wall)} .rom-t{fill:var(--ink);font-weight:700} .rom-k{fill:var(--muted);font-weight:700}
 .obj{cursor:grab;touch-action:none}
 .hitbox{fill:transparent}
 .obj.hit .shape{stroke:var(--hit)}
@@ -116,7 +117,7 @@ svg text{font-family:var(--display);fill:var(--ink)}
   </header>
 
   <div id="vtbar" class="vtbar noprint" hidden>
-    <div><b>Du teiknar planen for varetellinga.</b> <span class="hint">Reolar, hyller, pallreolar, kjøl/frys, kasse, benkar, soner, hemsar og overbygg blir tellestader. Alle varer kan skannast på alle tellestader.</span></div>
+    <div><b>Du teiknar planen for varetellinga.</b> <span class="hint">Reolar, hyller, pallreolar, kjøl/frys, kasse, benkar, rom, soner, hemsar og overbygg blir tellestader. Alle varer kan skannast på alle tellestader.</span></div>
     <div class="acts"><button class="btn" id="vt-avbryt">Avbryt</button><button class="btn vtgo" id="vt-bruk">✓ Bruk planen i varetellinga</button></div>
   </div>
   <div id="banner" class="banner" hidden>Dette er ein dømeplan, så du ser korleis verktøyet verkar. Trykk «Ny tom plan» når du vil starte med dine eigne hallar.</div>
@@ -319,7 +320,7 @@ sprakStart();
 (function(){
 "use strict";
 const KEY='tb-planverktoy-v1', INN='tb-plan-inn', UT='tb-plan-ut', VTM='tb-planmodus';
-const TELJE={reol:1,hylle:1,pallreol:1,benk:1,kjol:1,kasse:1,sone:1,hems:1,overbygg:1};
+const TELJE={reol:1,hylle:1,pallreol:1,benk:1,kjol:1,kasse:1,rom:1,sone:1,hems:1,overbygg:1};
 const FLATE={sone:1,hems:1,overbygg:1};
 const TYPES={
   reol:{n:'Reol (to sider)',sw:'var(--reol)',w:200,h:50},
@@ -328,6 +329,7 @@ const TYPES={
   benk:{n:'Benk / maskin',sw:'var(--maskin)',w:200,h:80},
   kjol:{n:'Kjøl / frys',sw:'var(--cold)',w:120,h:70},
   kasse:{n:'Kasse / disk',sw:'var(--till)',w:150,h:70},
+  rom:{n:'Rom',sw:'var(--wall)',w:500,h:400},
   sone:{n:'Sone',sw:'var(--sone)',w:400,h:300},
   hems:{n:'Hems',sw:'var(--hems)',w:600,h:400},
   overbygg:{n:'Overbygg',sw:'var(--overbygg)',w:800,h:400},
@@ -337,7 +339,7 @@ const TYPES={
   brann:{n:'Brannslokkar',sw:'var(--till)',w:40,h:40},
   tekst:{n:'Tekst',sw:'transparent',w:0,h:0}
 };
-const LAYER={sone:0,hems:0,overbygg:0,vegg:1,dor:3,nod:3,brann:3,tekst:4};
+const LAYER={sone:0,hems:0,overbygg:0,rom:0,vegg:1,dor:3,nod:3,brann:3,tekst:4};
 const svg=document.getElementById('plan'), insp=document.getElementById('insp'), statusEl=document.getElementById('status');
 let S=null, view='oversikt', selId=null, selHall=null, zoom=1, drag=null, F=20, undo=[], FLIP=false, lastTap={};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -492,6 +494,16 @@ function renderObjIn(o,h,q){
     g+='<rect class="hitbox shape" x="'+(o.x-w/2-sz*0.3)+'" y="'+(o.y-sz*1.2)+'" width="'+(w+sz*0.6)+'" height="'+(sz*1.6)+'" rx="'+sz*0.2+'" stroke-width="'+sz*0.15+'"/>';
     return g+T(o.x,o.y,s,'lb',sz*1.2)+'</g>';
   }
+  if(o.type==='rom'){
+    const W=Math.max(sz*0.22,Math.min(o.w,o.h)*0.02);
+    g+='<rect class="shape t-rom" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" stroke-width="'+W+'"/>';
+    const N=o.namn||'Rom', horiz=o.w>=o.h*0.8, len=(horiz?o.w:o.h)*0.9, thick=horiz?o.h:o.w;
+    const z=Math.max(sz*0.6,Math.min(sz*1.3,thick*0.28,len/(Math.max(4,N.length)*0.56))), zk=z*0.75;
+    const A=first(o.sideA), linjer=[o.kode?[o.kode,'rom-k',zk]:null,[N,'rom-t',z],(A&&thick>z*4.5)?[A,'lq',z*0.7]:null].filter(Boolean);
+    const tot=linjer.reduce((a,l)=>a+l[2]*1.2,0); let off=-tot/2;
+    linjer.forEach(([t,c,zz])=>{off+=zz*1.2; const d=off-zz*0.25; g+=horiz?T(o.x+o.w/2,o.y+o.h/2+d,trunc(t,len,zz),c,zz):T(o.x+o.w/2+d,o.y+o.h/2,trunc(t,len,zz),c,zz,true);});
+    return g+'</g>';
+  }
   const sw=FLATE[o.type]?sz*0.08:sz*0.25;
   if(o.type==='brann'){
     const r=Math.min(o.w,o.h)/2;
@@ -534,16 +546,25 @@ function renderHall(){
   const M=Math.max(150,Math.max(h.b,h.l)*0.08);
   const vw=h.b+2*M, vh=h.l+2*M; F=vw/55;
   const W=Math.max(12,vw/170);
-  svg.setAttribute('viewBox',(-M)+' '+(-M)+' '+vw+' '+vh);
+  if(!drag||!renderHall.bb||renderHall.bbHall!==h.id){
+    let bb=[0,0,h.b,h.l];
+    S.objekt.forEach(o=>{ if(o.hall!==h.id) return;
+      let q2; if(o.type==='tekst'){ const w2=Math.max(F*3,String(o.namn||'').length*F*0.66); q2=[o.x-w2/2,o.y-F*1.5,o.x+w2/2,o.y+F*0.5]; }
+      else { const cx=o.x+o.w/2, cy=o.y+o.h/2, r=(o.rot||0)*Math.PI/180, c=Math.abs(Math.cos(r)), sn=Math.abs(Math.sin(r)), hw=(o.w*c+o.h*sn)/2, hh=(o.w*sn+o.h*c)/2; q2=[cx-hw,cy-hh,cx+hw,cy+hh]; }
+      bb=[Math.min(bb[0],q2[0]),Math.min(bb[1],q2[1]),Math.max(bb[2],q2[2]),Math.max(bb[3],q2[3])]; });
+    renderHall.bb=bb; renderHall.bbHall=h.id;
+  }
+  const BB=renderHall.bb;
+  svg.setAttribute('viewBox',(BB[0]-M)+' '+(BB[1]-M)+' '+(BB[2]-BB[0]+2*M)+' '+(BB[3]-BB[1]+2*M));
   svg.setAttribute('aria-label','Planteikning av '+h.namn);
   const objs=S.objekt.filter(o=>o.hall===h.id).sort((a,b)=>(LAYER[a.type]??2)-(LAYER[b.type]??2)||(b.w*b.h)-(a.w*a.h));
   let s='<defs><pattern id="g" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--gridc)" stroke-width="'+(W/5)+'"/></pattern></defs>';
   s+='<rect class="floor" x="0" y="0" width="'+h.b+'" height="'+h.l+'"/>';
   s+='<rect x="0" y="0" width="'+h.b+'" height="'+h.l+'" fill="url(#g)"/>';
   s+='<rect class="hallwall" x="0" y="0" width="'+h.b+'" height="'+h.l+'" stroke-width="'+W+'"/>';
-  s+=T(0,-M*0.35,h.namn+' · '+m(h.b)+' × '+m(h.l)+' m','lb',F*1.25,false,'start');
-  const bar=h.b>=1500?500:100, by=h.l+M*0.55;
-  s+='<path class="scale" d="M0 '+(by-F*0.4)+'V'+by+'H'+bar+'V'+(by-F*0.4)+'" stroke-width="'+(W/2.5)+'"/>'+T(bar+F*0.5,by,(bar/100)+' m','lq',F*0.85,false,'start');
+  s+=T(BB[0],BB[1]-M*0.35,h.namn+' · '+m(h.b)+' × '+m(h.l)+' m','lb',F*1.25,false,'start');
+  const bar=h.b>=1500?500:100, by=BB[3]+M*0.55;
+  s+='<path class="scale" d="M'+BB[0]+' '+(by-F*0.4)+'V'+by+'H'+(BB[0]+bar)+'V'+(by-F*0.4)+'" stroke-width="'+(W/2.5)+'"/>'+T(BB[0]+bar+F*0.5,by,(bar/100)+' m','lq',F*0.85,false,'start');
   s+=objs.map(o=>renderObj(o,h,q)).join('');
   const o=obj(selId);
   if(o&&o.hall===h.id) s+=overlay(boxOf('obj',o),o.type!=='tekst');
@@ -655,7 +676,7 @@ function renderInsp(){
     return;
   }
   const isText=o.type==='tekst', two=o.type==='reol';
-  const aLabel={reol:'Side A (over / venstre)',pallreol:'Innhald per nivå, nedst først',hylle:'Innhald',benk:'Utstyr / skildring',kjol:'Innhald',kasse:'Merknad på disken',sone:'Skildring',hems:'Kva står på hemsen',overbygg:'Kva står under overbygget'}[o.type]||'Innhald';
+  const aLabel={reol:'Side A (over / venstre)',pallreol:'Innhald per nivå, nedst først',hylle:'Innhald',benk:'Utstyr / skildring',kjol:'Innhald',kasse:'Merknad på disken',sone:'Skildring',rom:'Kva står i rommet',hems:'Kva står på hemsen',overbygg:'Kva står under overbygget'}[o.type]||'Innhald';
   const noContent=['vegg','dor','nod','brann','tekst'].includes(o.type);
   insp.innerHTML='<h2>'+esc(TYPES[o.type].n)+'</h2>'
     +'<div class="row2"><label class="f">Namn<input id="o-namn" value="'+esc(o.namn)+'"></label>'
@@ -667,7 +688,7 @@ function renderInsp(){
       +'<label class="f">Vinkel (°)<input id="o-rot-v" type="number" step="1" value="'+(o.rot||0)+'"></label></div>'
     +(TELJE[o.type]?'<p class="hint">Dette blir ein tellestad i varetellinga. Lokasjonskoden blir koden på tellelista; står feltet tomt, lagar varetellinga ein (t.d. A01).</p>':'')
     +(isText?'':'<label class="f">Type<select id="o-type">'+Object.keys(TYPES).filter(t=>t!=='tekst').map(t=>'<option value="'+t+'"'+(t===o.type?' selected':'')+'>'+TYPES[t].n+'</option>').join('')+'</select></label>')
-    +(isText||two||FLATE[o.type]?'':'<label class="f">Etikett<select id="o-lab">'+[['auto','Automatisk'],['over','Over'],['under','Under'],['venstre','Venstre'],['hogre','Høgre']].map(([v,l])=>'<option value="'+v+'"'+((o.lab||'auto')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>')
+    +(isText||two||FLATE[o.type]||o.type==='rom'?'':'<label class="f">Etikett<select id="o-lab">'+[['auto','Automatisk'],['over','Over'],['under','Under'],['venstre','Venstre'],['hogre','Høgre']].map(([v,l])=>'<option value="'+v+'"'+((o.lab||'auto')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>')
     +(TELJE[o.type]?'<label class="f">Mva-sats ved varetelling<select id="o-mva">'+[['','Blanda (vel per vare)'],['25','25 %'],['15','15 % (mat og drikke)'],['12','12 %'],['0','0 %']].map(([v,l])=>'<option value="'+v+'"'+(String(o.mva==null?'':o.mva)===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>':'')
     +(isText?'':'<label class="f">Merknad<textarea id="o-merknad" rows="2">'+esc(o.merknad)+'</textarea></label>')
     +'<div class="acts"><button class="btn" id="o-rot">+90°</button><button class="btn" id="o-dup">Kopier</button><button class="btn danger" id="o-del">Slett</button></div>'

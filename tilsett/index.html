@@ -3920,10 +3920,10 @@ function arvOppsett(prev){
    Planen (hallar + objekt, mål i cm) styrer kartet og tellestadene. Reolar, hyller, pallreolar,
    kjøl/frys, kassar og benkar er tellestader med eigen kode. Planen ligg i nettlesaren og – når
    deling er på – i data/plan.json i bedrifta sitt eige repo. */
-const PLAN_TELJE = {reol:'Reol', hylle:'Hylle', pallreol:'Pallreol', benk:'Benk', kjol:'Kjøl/frys', kasse:'Kasse/disk', sone:'Sone', hems:'Hems', overbygg:'Overbygg'};
-const PLAN_TYPAR = ['reol','hylle','pallreol','benk','kjol','kasse','sone','hems','overbygg','vegg','dor','nod','brann','tekst'];
+const PLAN_TELJE = {reol:'Reol', hylle:'Hylle', pallreol:'Pallreol', benk:'Benk', kjol:'Kjøl/frys', kasse:'Kasse/disk', sone:'Sone', hems:'Hems', overbygg:'Overbygg', rom:'Rom'};
+const PLAN_TYPAR = ['reol','hylle','pallreol','benk','kjol','kasse','rom','sone','hems','overbygg','vegg','dor','nod','brann','tekst'];
 const PLAN_FARGE = {sone:'rgba(63,143,138,.22)', hems:'rgba(160,116,44,.25)', overbygg:'rgba(79,109,143,.20)', reol:'#36525a', hylle:'#c98a1a', pallreol:'#7a5230', benk:'#5e6b8c', kjol:'#7fb6c9', kasse:'#c4122f', vegg:'#1f2f33', nod:'#2b8a4b', brann:'#c4122f'};
-const PLAN_LYS = {kjol:1, hylle:1, sone:1, hems:1, overbygg:1};
+const PLAN_LYS = {kjol:1, hylle:1, sone:1, hems:1, overbygg:1, rom:1};
 let PLAN = null;
 const SYP = {sha:null, dirty:false};
 let planHall = null;
@@ -4068,34 +4068,69 @@ function planTxt(x, y, s, size, fill, weight, anchor, rot){
   return `<text x="${x}" y="${y}" style="font-size:${size}px;font-weight:${weight || 600};fill:${fill}" text-anchor="${anchor || 'middle'}"${rot ? ` transform="rotate(-90 ${x} ${y})"` : ''}>${esc(s)}</text>`;
 }
 const planKutt = (s, len, size) => { const mx = Math.max(2, Math.floor(len / (size * 0.58))); s = String(s); return s.length > mx ? s.slice(0, Math.max(1, mx - 1)) + '…' : s; };
+/* ---------- kartet: skikkeleg planteikning, same fargar og former som i planverktøyet ---------- */
+const PK = {golv:'#EEF1EE', ute:'#E8EEE3', rute:'#D9E0DD', vegg:'#1F2F33', reol:'#36525A', hylle:'#C98A1A', pallreol:'#7A5230', benk:'#5E6B8C', kjol:'#7FB6C9', kasse:'#C4122F', sone:'#3F8F8A', hems:'#A0742C', overbygg:'#4F6D8F', rom:'#FBF8F0', nod:'#2B8A4B', brann:'#C4122F'};
+const PK_INK = {reol:'#F4F7F6', pallreol:'#FFFFFF', benk:'#FFFFFF', kasse:'#FFFFFF', hylle:'#1E2A30', kjol:'#1E2A30', sone:'#245C58', hems:'#6E4D1C', overbygg:'#36506E', rom:'#1E2A30'};
+function planObjBox(o){
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2, r = (o.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
+  const hw = (o.w * c + o.h * sn) / 2, hh = (o.w * sn + o.h * c) / 2;
+  return [cx - hw, cy - hh, cx + hw, cy + hh];
+}
+/* Hallen pluss alt som stikk ut av veggen (rom, overbygg), i hallen sine koordinatar */
+function planBBox(h){
+  let b = [0, 0, h.b, h.l];
+  PLAN.objekt.forEach(o => { if (o.hall !== h.id || o.type === 'tekst') return; const q = planObjBox(o); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
+  return b;
+}
+function planForm(o, F){
+  const r = `x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"`;
+  switch (o.type){
+    case 'sone': return `<rect ${r} rx="${F * 0.3}" fill="${PK.sone}" fill-opacity=".13" stroke="${PK.sone}" stroke-width="${F * 0.08}" stroke-dasharray="${F * 0.5} ${F * 0.35}"/>`;
+    case 'hems': return `<rect ${r} rx="${F * 0.2}" fill="${PK.hems}" fill-opacity=".16" stroke="${PK.hems}" stroke-width="${F * 0.1}" stroke-dasharray="${F * 0.9} ${F * 0.4}"/>`;
+    case 'overbygg': return `<rect ${r} rx="${F * 0.2}" fill="${PK.overbygg}" fill-opacity=".12" stroke="${PK.overbygg}" stroke-width="${F * 0.1}" stroke-dasharray="${F * 0.2} ${F * 0.35}"/>`;
+    case 'rom': return `<rect ${r} fill="${PK.rom}" stroke="${PK.vegg}" stroke-width="${Math.max(F * 0.22, Math.min(o.w, o.h) * 0.02)}"/>`;
+    case 'vegg': return `<rect ${r} fill="${PK.vegg}"/>`;
+    case 'dor': return `<rect ${r} fill="#FFFFFF" stroke="#6B7A80" stroke-width="${F * 0.06}" stroke-dasharray="${F * 0.25} ${F * 0.18}"/>`;
+    case 'nod': return `<rect ${r} fill="${PK.nod}"/>`;
+    case 'brann': return `<circle cx="${o.x + o.w / 2}" cy="${o.y + o.h / 2}" r="${Math.min(o.w, o.h) / 2}" fill="${PK.brann}"/>`;
+    case 'reol': {
+      const horiz = o.w >= o.h, midt = Math.min(o.w, o.h) > F * 0.5;
+      return `<rect ${r} rx="${F * 0.08}" fill="${PK.reol}"/>` + (midt ? (horiz
+        ? `<line x1="${o.x + F * 0.2}" y1="${o.y + o.h / 2}" x2="${o.x + o.w - F * 0.2}" y2="${o.y + o.h / 2}"`
+        : `<line x1="${o.x + o.w / 2}" y1="${o.y + F * 0.2}" x2="${o.x + o.w / 2}" y2="${o.y + o.h - F * 0.2}"`) + ` stroke="#FFFFFF" stroke-opacity=".35" stroke-width="${F * 0.05}"/>` : '');
+    }
+    default: return `<rect ${r} rx="${F * 0.08}" fill="${PK[o.type] || '#5E6B8C'}"/>`;
+  }
+}
+const PK_LAG = {sone:0, overbygg:0, rom:0, hems:1, vegg:2, dor:4, nod:4, brann:4, tekst:5};
+const planSorter = objs => objs.slice().sort((a, b) => (PK_LAG[a.type] ?? 3) - (PK_LAG[b.type] ?? 3) || (b.w * b.h) - (a.w * a.h));
 function planHallSVG(h, st, opt){
-  const M = Math.max(40, Math.max(h.b, h.l) * 0.045), vw = h.b + 2 * M, vh = h.l + 2 * M + M * 0.6, F = Math.max(10, vw / 48);
-  let s = PLAN_DEFS + `<rect x="0" y="0" width="${h.b}" height="${h.l}" fill="#F4F2EC" stroke="#263238" stroke-width="${F * 0.32}" rx="${F * 0.15}"/>`;
-  /* ta med objekt som stikk ut av hallen (overbygg, rom utanfor veggen), så dei ikkje blir kutta */
-  let bx0 = 0, by0 = 0, bx1 = h.b, by1 = h.l;
-  PLAN.objekt.forEach(o => { if (o.hall !== h.id || o.type === 'tekst') return;
-    const ox = o.x + o.w / 2, oy = o.y + o.h / 2, r = (o.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
-    const hw = (o.w * c + o.h * sn) / 2, hh = (o.w * sn + o.h * c) / 2;
-    bx0 = Math.min(bx0, ox - hw); bx1 = Math.max(bx1, ox + hw); by0 = Math.min(by0, oy - hh); by1 = Math.max(by1, oy + hh); });
+  const M = Math.max(40, Math.max(h.b, h.l) * 0.045), F = Math.max(10, (h.b + 2 * M) / 48);
+  const [bx0, by0, bx1, by1] = planBBox(h);
+  let s = PLAN_DEFS + `<defs><pattern id="pgrid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="${PK.rute}" stroke-width="${F * 0.035}"/></pattern></defs>`;
+  s += `<rect x="0" y="0" width="${h.b}" height="${h.l}" fill="${h.ute ? PK.ute : PK.golv}"/><rect x="0" y="0" width="${h.b}" height="${h.l}" fill="url(#pgrid)"/>`;
+  s += `<rect x="0" y="0" width="${h.b}" height="${h.l}" fill="none" stroke="${PK.vegg}" stroke-width="${F * 0.32}"${h.ute ? ` stroke-dasharray="${F * 0.6} ${F * 0.4}"` : ''}/>`;
   s += planTxt(bx0, by0 - M * 0.35, `${h.namn} · ${(h.b / 100).toLocaleString('nb-NO')} × ${(h.l / 100).toLocaleString('nb-NO')} m`, F * 0.95, '#22313A', 700, 'start');
-  const LAG = {sone:0, hems:0, overbygg:0, vegg:1, dor:3, nod:3, brann:3, tekst:4};
-  const objs = PLAN.objekt.filter(o => o.hall === h.id).sort((a, b) => (LAG[a.type] ?? 2) - (LAG[b.type] ?? 2) || (b.w * b.h) - (a.w * a.h));
-  objs.forEach(o => {
+  const bar = h.b >= 1500 ? 500 : 100, sy = by1 + M * 0.75;
+  s += `<path d="M${bx0} ${sy - F * 0.35}V${sy}H${bx0 + bar}V${sy - F * 0.35}" fill="none" stroke="#5D6B70" stroke-width="${F * 0.08}"/>` + planTxt(bx0 + bar + F * 0.4, sy + F * 0.1, `${bar / 100} m`, F * 0.7, '#5D6B70', 600, 'start');
+  planSorter(PLAN.objekt.filter(o => o.hall === h.id)).forEach(o => {
     const cx = o.x + o.w / 2, cy = o.y + o.h / 2, rot = o.rot ? ` transform="rotate(${o.rot} ${o.type === 'tekst' ? o.x : cx} ${o.type === 'tekst' ? o.y : cy})"` : '';
-    let g = `<g${rot}>`;
-    if (o.type === 'tekst'){ g += planTxt(o.x, o.y, o.namn || '', F * 1.05, '#22313A', 700); s += g + '</g>'; return; }
-    if (o.type === 'sone' && !PLAN_TELJE.sone){ g += `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${F * 0.3}" fill="#3f8f8a" fill-opacity=".10" stroke="#3f8f8a" stroke-width="${F * 0.08}" stroke-dasharray="${F * 0.4} ${F * 0.3}"/>` + planTxt(o.x + F * 0.4, o.y + F * 1.1, planKutt(o.namn || 'Sone', o.w, F * 0.8), F * 0.8, '#2f6f6a', 700, 'start'); s += g + '</g>'; return; }
-    if (o.type === 'brann'){ const r = Math.min(o.w, o.h) / 2; g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#c4122f"/>`; s += g + '</g>'; return; }
-    if (o.type === 'dor'){ g += `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#fff" stroke="#6B7A80" stroke-width="${F * 0.08}" stroke-dasharray="${F * 0.25} ${F * 0.18}"/>`; s += g + '</g>'; return; }
-    const fill = PLAN_FARGE[o.type] || '#5e6b8c';
-    g += `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${F * 0.1}" fill="${fill}"/>`;
+    if (o.type === 'tekst'){ s += `<g${rot}>` + planTxt(o.x, o.y, o.namn || '', F * 1.05, '#22313A', 700) + '</g>'; return; }
+    let g = `<g${rot}>` + planForm(o, F);
     if (!PLAN_TELJE[o.type]){ s += g + '</g>'; return; }
     const sid = o.kode, ss = st[sid] || {n:0, state:0}, cls = opt.cls ? opt.cls(sid) : 'st' + ss.state;
     const horiz = o.w >= o.h, len = (horiz ? o.w : o.h) * 0.9, thick = horiz ? o.h : o.w;
-    const ink = PLAN_LYS[o.type] ? '#1E2A30' : '#fff';
+    const ink = PK_INK[o.type] || '#1E2A30';
     const lab = `${sid} · ${o.namn || PLAN_TELJE[o.type]}`; /* overbygg, hems o.l. utan eige namn får typenamnet, som i lista */
-    const z = Math.min(F, thick * 0.55, len / (Math.max(4, lab.length) * 0.58));
-    if (z >= F * 0.45) g += horiz ? planTxt(cx, cy + z * 0.35, planKutt(lab, len, z), z, ink, 700) : planTxt(cx + z * 0.35, cy, planKutt(lab, len, z), z, ink, 700, 'middle', true);
+    const maks = o.type === 'rom' ? F * 1.15 : F;
+    const z = Math.min(maks, thick * 0.55, len / (Math.max(4, lab.length) * 0.58));
+    const namn = o.namn || PLAN_TELJE[o.type], z2 = Math.min(maks, thick * 0.3, len / (Math.max(4, namn.length) * 0.58));
+    if ((PK_INK[o.type] && ['rom', 'sone', 'hems', 'overbygg'].includes(o.type)) && z < F * 0.85 && z2 > z * 1.15 && thick >= z2 * 2.6){
+      /* to liner når namnet ikkje får plass: kode øvst, namn under */
+      g += horiz ? planTxt(cx, cy - z2 * 0.25, sid, z2 * 0.8, ink, 700) + planTxt(cx, cy + z2 * 0.95, planKutt(namn, len, z2), z2, ink, 700)
+                 : planTxt(cx - z2 * 0.3, cy, sid, z2 * 0.8, ink, 700, 'middle', true) + planTxt(cx + z2 * 0.9, cy, planKutt(namn, len, z2), z2, ink, 700, 'middle', true);
+    }
+    else if (z >= F * 0.45) g += horiz ? planTxt(cx, cy + z * 0.35, planKutt(lab, len, z), z, ink, 700) : planTxt(cx + z * 0.35, cy, planKutt(lab, len, z), z, ink, 700, 'middle', true);
     else { const zz = F * 0.7; g += planTxt(cx, o.y - zz * 0.35, planKutt(lab, Math.max(o.w, F * 8), zz), zz, '#22313A', 700); }
     g += `<rect class="hit ${cls}" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${F * 0.1}" style="stroke-width:${F * 0.22}px" data-act="${opt.act || 'sek'}" data-id="${esc(sid)}"><title>${esc(lab)}</title></rect>`;
     const bx = o.x + o.w - Math.min(F * 0.7, o.w / 2), by = o.y + Math.min(F * 0.7, o.h / 2);
@@ -4108,24 +4143,36 @@ function planHallSVG(h, st, opt){
     }
     s += g + '</g>';
   });
-  return `<svg class="map plan" viewBox="${bx0 - M} ${by0 - M * 1.3} ${bx1 - bx0 + 2 * M} ${by1 - by0 + 2.6 * M}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kart over ${esc(h.namn)} – trykk på ein tellestad">${s}</svg>`;
+  return `<svg class="map plan" viewBox="${bx0 - M} ${by0 - M * 1.3} ${bx1 - bx0 + 2 * M} ${by1 - by0 + 2.9 * M}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kart over ${esc(h.namn)} – trykk på ein tellestad">${s}</svg>`;
 }
+/* Oversikta: kvar hall med golv, veggar og alt som er teikna i han, og status i fargen */
 function planOversiktSVG(st, opt){
   const hs = PLAN.hallar; const pts = [];
-  hs.forEach(h => { const cx = h.ox + h.b / 2, cy = h.oy + h.l / 2, r = (h.rot || 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
-    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a, b]) => { const lx = a * h.b / 2, ly = b * h.l / 2; pts.push([cx + lx * c - ly * sn, cy + lx * sn + ly * c]); }); });
-  const x0 = Math.min(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[1]));
-  const M = Math.max(200, Math.max(x1 - x0, y1 - y0) * 0.06), F = Math.max(14, (x1 - x0 + 2 * M) / 40);
-  let s = PLAN_DEFS;
   hs.forEach(h => {
-    const x = planStatHall(st, h.id), cx = h.ox + h.b / 2, cy = h.oy + h.l / 2;
-    const fill = x.state === 2 ? 'rgba(46,139,71,.30)' : x.state === 1 ? 'rgba(242,170,30,.30)' : '#F4F2EC';
-    const z1 = Math.min(F * 1.2, h.l * 0.3, h.b * 0.9 / (Math.max(4, h.namn.length) * 0.58)), z2 = Math.min(F * 0.85, h.l * 0.22);
-    s += `<g${h.rot ? ` transform="rotate(${h.rot} ${cx} ${cy})"` : ''}><rect x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" rx="${F * 0.2}" fill="${fill}" stroke="#263238" stroke-width="${F * 0.18}"${h.ute ? ` stroke-dasharray="${F * 0.6} ${F * 0.4}"` : ''}/>`
-      + planTxt(cx, cy - z1 * 0.1, h.namn, z1, '#22313A', 700) + planTxt(cx, cy + z2 * 1.3, `${x.f}/${x.n} ferdige`, z2, '#5D6B70', 600)
-      + `<rect class="hit" x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" style="stroke-width:${F * 0.15}px" data-act="hall-vel" data-id="${esc(h.id)}"><title>${esc(h.namn)}</title></rect></g>`;
+    const [a0, b0, a1, b1] = planBBox(h), cx = h.ox + h.b / 2, cy = h.oy + h.l / 2, r = (h.rot || 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].forEach(([px, py]) => { const lx = h.ox + px - cx, ly = h.oy + py - cy; pts.push([cx + lx * c - ly * sn, cy + lx * sn + ly * c]); });
   });
-  return `<svg class="map plan" viewBox="${x0 - M} ${y0 - M} ${x1 - x0 + 2 * M} ${y1 - y0 + 2 * M}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Oversikt over hallane – trykk på ein hall">${s}</svg>`;
+  const x0 = Math.min(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[1]));
+  const M = Math.max(200, Math.max(x1 - x0, y1 - y0) * 0.05), F = Math.max(14, (x1 - x0 + 2 * M) / 40);
+  let s = PLAN_DEFS, lab = '';
+  hs.forEach(h => {
+    const x = planStatHall(st, h.id), cx = h.ox + h.b / 2, cy = h.oy + h.l / 2, Fo = Math.max(10, h.b * 1.09 / 48);
+    const tint = x.state === 2 ? 'rgba(46,139,71,.24)' : x.state === 1 ? 'rgba(242,170,30,.26)' : null;
+    let g = `<g${h.rot ? ` transform="rotate(${h.rot} ${cx} ${cy})"` : ''}>`;
+    g += `<rect x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" fill="${h.ute ? PK.ute : PK.golv}"/>`;
+    g += `<g transform="translate(${h.ox} ${h.oy})">` + planSorter(PLAN.objekt.filter(o => o.hall === h.id && o.type !== 'tekst')).map(o => `<g${o.rot ? ` transform="rotate(${o.rot} ${o.x + o.w / 2} ${o.y + o.h / 2})"` : ''}>${planForm(o, Fo)}</g>`).join('') + '</g>';
+    if (tint) g += `<rect x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" fill="${tint}"/>`;
+    g += `<rect x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" fill="none" stroke="${PK.vegg}" stroke-width="${F * 0.16}"${h.ute ? ` stroke-dasharray="${F * 0.6} ${F * 0.4}"` : ''}/>`;
+    g += `<rect class="hit" x="${h.ox}" y="${h.oy}" width="${h.b}" height="${h.l}" style="stroke-width:${F * 0.15}px" data-act="hall-vel" data-id="${esc(h.id)}"><title>${esc(h.namn)}</title></rect></g>`;
+    s += g;
+    /* namnet står alltid rett opp, midt i hallen */
+    const z1 = Math.min(F * 1.0, Math.max(h.b, h.l) / (Math.max(5, h.namn.length) * 0.62)), z2 = z1 * 0.72;
+    const t2 = `${x.f}/${x.n} ferdige`, pw = Math.max(h.namn.length * z1 * 0.6, t2.length * z2 * 0.56) + z1 * 0.9, ph = z1 * 1.3 + z2 * 1.35;
+    const farge = x.state === 2 ? '#2E7D46' : x.state === 1 ? '#9A6400' : '#5D6B70';
+    lab += `<g pointer-events="none"><rect x="${cx - pw / 2}" y="${cy - ph / 2}" width="${pw}" height="${ph}" rx="${z1 * 0.4}" fill="#FFFFFF" fill-opacity=".92" stroke="${farge}" stroke-opacity=".45" stroke-width="${F * 0.05}"/>`
+      + planTxt(cx, cy - ph / 2 + z1 * 1.08, h.namn, z1, '#22313A', 700) + planTxt(cx, cy + ph / 2 - z2 * 0.42, t2, z2, farge, 700) + '</g>';
+  });
+  return `<svg class="map plan" viewBox="${x0 - M} ${y0 - M} ${x1 - x0 + 2 * M} ${y1 - y0 + 2 * M}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Oversikt over hallane – trykk på ein hall">${s + lab}</svg>`;
 }
 
 /* ---------- planverktøyet: opne og ta imot ---------- */
@@ -4559,6 +4606,8 @@ $('#view').innerHTML = '<div class="card muted">Opnar teljinga…</div>';
   if (!PLAN || PLAN.hallar.some(h => h.id === 'hS')){ await planApply(tbStd(), {remote:true}); SYP.dirty = false; SYP.sha = null; await planLagreLokalt(); if (!T.meta.firma){ T.meta.firma = 'Tungesvik Bygg AS'; saveLocal(); } }
   else if (!PLAN.objekt.length && PLAN.hallar.every(h => /^(Hall \d|Ute)$/.test(h.namn)) && (PLAN.updatedAt || '') > '2000-01-02'){ PLAN.updatedAt = '2000-01-01T00:00:00.000Z'; SYP.dirty = false; SYP.sha = null; await planLagreLokalt(); }
   else if (tbGamlePlan(PLAN)) await planApply(tbUtanGamle(PLAN));
+  /* Éin gong etter at romtypen kom: hent den delte planen på nytt, i tilfelle ein eldre versjon gjorde rom om til benk */
+  if (!lsGet('tb-plan-rom', false)){ if (PLAN && !SYP.dirty && ghOn()){ SYP.sha = null; PLAN.updatedAt = '2000-01-01T00:00:00.000Z'; await planLagreLokalt(); } lsSet('tb-plan-rom', true); }
   tbFjernPlassar(); tbSikreListepris();
   if (!lsGet('tb-avanse0', false)){ if (parseNum(T.meta.avanse) === 38 && !Object.values(T.meta.avanseOmr || {}).some(v => v !== '' && v != null)){ T.meta.avanse = 0; T.meta.updatedAt = nowISO(); saveLocal(); } lsSet('tb-avanse0', true); }
   route = parseHash();
