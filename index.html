@@ -507,8 +507,8 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 .doc .dtag{display:inline-block;margin-left:1.5mm;padding:0 1.2mm;border-radius:1mm;font-size:6.5pt;font-weight:800;letter-spacing:.3px;vertical-align:.3mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc .dtag.ukur{background:#EEDCF8;color:#7A2FA6}
 .doc .dtag.ny{background:#DCEBFF;color:#0B57B5}
-.doc tr.ukur td{background:#F8F0FD;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc tr.ny td{background:#F0F6FF;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc tr.ukur td{background:#F8F0FD;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc .dtag.utanpris{background:#FDE2E0;color:#B3261E}
 .doc tr.utanpris td{background:#FFF1F0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
@@ -711,7 +711,7 @@ const VIS_PRIS = !STAFF; /* tilsette ser ikkje prisar eller kronesummar – pris
 const NAV_ITEMS = STAFF ? ['kart','oppsett'] : ['kart','rapport','analyse','lister','varer','oppsett'];
 const QR_URLS = ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
 const ZXING_URLS = ['https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js','https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'];
-const XLSX_URLS = ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
+const XLSX_URLS = ['https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js','https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
 const LS = {
   active:'tb-aktiv', list:'tb-liste', data:id=>'tb-data-'+id, dirty:id=>'tb-dirty-'+id,
   cat:'tb-vareliste', catDirty:'tb-vareliste-dirty', tellar:'tb-tellar', gh:'tb-github',
@@ -2711,6 +2711,17 @@ function printLister(){
 }
 
 /* ------------------------------ EXCEL ------------------------------ */
+/* Fargar og feit skrift (krev xlsx-js-style; med vanleg SheetJS blir stilane berre ignorerte) */
+const XL_FARGE = {utanpris:'FDE2E0', ukur:'F3E5FB', ny:'E3EEFF'};
+function xlFyll(ws, r, ncol, rgb, feit){
+  for (let c = 0; c < ncol; c++){
+    const a = XLSX.utils.encode_cell({r, c}); if (!ws[a]) ws[a] = {t:'s', v:''};
+    const s = ws[a].s || {}; ws[a].s = {...s, fill:{patternType:'solid', fgColor:{rgb}}, ...(feit ? {font:{...(s.font || {}), bold:true}} : {}), ...(ws[a].z ? {numFmt:ws[a].z} : {})};
+  }
+}
+function xlFeit(ws, r, ncol){
+  for (let c = 0; c < ncol; c++){ const a = XLSX.utils.encode_cell({r, c}); if (!ws[a]) continue; const s = ws[a].s || {}; ws[a].s = {...s, font:{...(s.font || {}), bold:true}, ...(ws[a].z ? {numFmt:ws[a].z} : {})}; }
+}
 async function exportExcel(){
   try{ toast('Lagar Excel…'); await loadScript(XLSX_URLS); }catch(e){ return toast(e.message, 'err'); }
   const S = summary(), t = S.tot, M = T.meta, sum = await kontrollsum(S);
@@ -2720,7 +2731,7 @@ async function exportExcel(){
     [M.firma + (M.orgnr ? ' – org.nr. ' + M.orgnr : '')], ['Varetelling per ' + fmtDato(M.perDato) + ' – ' + M.namn], [],
     ['Varebeholdning per', fmtDato(M.perDato)], ['Talt i perioden', t.tid0 ? fmtDT(t.tid0) + ' – ' + fmtDT(t.tid1) : ''],
     ['Status', locked() ? 'Avslutta ' + fmtDT(T.avslutta.tid) + ' av ' + T.avslutta.av : 'UTKAST – ikkje avslutta'],
-    ['Tal varelinjer', t.n], ['Talt av', Object.keys(S.perTellar).sort().map(n => n + ' (' + S.perTellar[n] + ')').join(', ')], ['Kontrollsum', sum], [],
+    ['Tal varelinjer', t.n], ['Linjer utan pris (verdsett til 0 kr)', t.utanPris], ['Talt av', Object.keys(S.perTellar).sort().map(n => n + ' (' + S.perTellar[n] + ')').join(', ')], ['Kontrollsum', sum], [],
     ['Mva-sats', 'Linjer', 'Utsalsverdi inkl. mva', 'Mva', 'Utsalsverdi eks. mva', 'Kostverdi'],
     ...Object.keys(S.perMva).sort((a,b) => b - a).map(k => { const m = S.perMva[k]; return [k + ' %', m.n, m.inkl, m.mva, m.eks, m.kost]; }),
     ['Sum', t.n, t.inkl, t.mva, t.eks, t.kost], [],
@@ -2728,7 +2739,11 @@ async function exportExcel(){
     ['Sum kostverdi', '', '', '', '', t.kost], ['Herav varer merka ukurant (' + t.ukurN + (t.ukurN === 1 ? ' linje)' : ' linjer)'), '', '', '', '', t.ukurKost], ['Nedskriving ukurans' + (M.ukuransTekst ? ' – ' + M.ukuransTekst : ''), '', '', '', '', -t.ukurans],
     ['Varebeholdning til balansen', '', '', '', '', t.balanse]
   ];
-  const ws1 = XLSX.utils.aoa_to_sheet(a1); ws1['!cols'] = [{wch:44},{wch:12},{wch:20},{wch:14},{wch:20},{wch:16}]; money(ws1, [2,3,4,5], 11);
+  const ws1 = XLSX.utils.aoa_to_sheet(a1); ws1['!cols'] = [{wch:44},{wch:12},{wch:20},{wch:14},{wch:20},{wch:16}]; money(ws1, [2,3,4,5], 12);
+  a1.forEach((r, i) => { const t0 = String(r[0] || ''); if (/^Linjer utan pris/.test(t0) && t.utanPris) xlFyll(ws1, i, 2, XL_FARGE.utanpris, true); if (/^Herav varer merka ukurant/.test(t0) && t.ukurN) xlFyll(ws1, i, 6, XL_FARGE.ukur, true); if (r[0] === 'Mva-sats' || r[0] === 'Sum') xlFeit(ws1, i, 6); });
+  a1.push([], ['Fargar i arket «Alle varelinjer»:'], ['Raud: manglar pris'], ['Lilla: ukurant'], ['Blå: ikkje i varelista (lagt inn manuelt)']);
+  XLSX.utils.sheet_add_aoa(ws1, a1.slice(-5), {origin:{r:a1.length - 5, c:0}});
+  xlFyll(ws1, a1.length - 3, 1, XL_FARGE.utanpris); xlFyll(ws1, a1.length - 2, 1, XL_FARGE.ukur); xlFyll(ws1, a1.length - 1, 1, XL_FARGE.ny); xlFeit(ws1, a1.length - 4, 1);
   XLSX.utils.book_append_sheet(wb, ws1, 'Samandrag');
   const a2 = [['Liste', 'Seksjon', 'Område', 'Plassering', 'Linjer', 'Inkl. mva', 'Eks. mva', 'Kostverdi', 'Talt av', 'Ferdig']];
   S.sek.forEach(s => { const p = S.perSek[s.id], st = T.status[s.id]; a2.push([s.id, s.namn, omrNamn(s.omr) || '', s.stad || '', p.n, round2(p.inkl), round2(p.eks), round2(p.kost), Object.keys(p.tellarar).join(', '), st && st.ferdig ? fmtDT(st.tid) + ' ' + st.av : '']); });
@@ -2739,6 +2754,8 @@ async function exportExcel(){
   S.sek.forEach(s => { S.rows.filter(r => r.l.sek === s.id).forEach(({l, c}, i) => a3.push([s.id, i + 1, s.namn, l.varenr || '', l.ean || '', l.namn, parseNum(l.antal), einT(l.eining), l.pris, l.mva, c.inkl, c.mva, c.eks, c.metode === 'I' ? 'Innkjøpspris' : 'Utsalspris − avanse', c.metode === 'I' ? '' : c.avanse, l.innpris || '', c.kost, l.tellar || '', fmtDT(l.tid), l.vekt ? vektTekst(l) : 'Talt', l.merknad || '', l.ukurant ? 'ja' : '', ikkjeIVarelista(l) ? 'nei' : 'ja', utanPrisL(l) ? 'ja' : ''])); });
   const ws3 = XLSX.utils.aoa_to_sheet(a3); ws3['!cols'] = [{wch:6},{wch:6},{wch:24},{wch:10},{wch:15},{wch:36},{wch:9},{wch:7},{wch:13},{wch:7},{wch:13},{wch:11},{wch:13},{wch:18},{wch:9},{wch:12},{wch:13},{wch:24},{wch:18},{wch:40},{wch:24},{wch:9},{wch:11},{wch:12}]; money(ws3, [8,10,11,12,15,16], 1);
   ws3['!autofilter'] = {ref:ws3['!ref']};
+  xlFeit(ws3, 0, a3[0].length); xlFeit(ws2, 0, a2[0].length);
+  { let i = 0; S.sek.forEach(s => S.rows.filter(r => r.l.sek === s.id).forEach(({l}) => { i++; const f = utanPrisL(l) ? XL_FARGE.utanpris : l.ukurant ? XL_FARGE.ukur : ikkjeIVarelista(l) ? XL_FARGE.ny : null; if (f) xlFyll(ws3, i, a3[0].length, f); })); }
   XLSX.utils.book_append_sheet(wb, ws3, 'Alle varelinjer');
   const agg = new Map();
   S.rows.forEach(({l, c}) => { const k = (l.key || l.varenr || l.ean || l.namn) + '|' + l.pris + '|' + l.mva + '|' + l.eining; const a = agg.get(k) || {varenr:l.varenr, ean:l.ean, namn:l.namn, eining:l.eining, pris:l.pris, mva:l.mva, antal:0, inkl:0, eks:0, kost:0, sek:new Set()}; a.antal += parseNum(l.antal); a.inkl += c.inkl; a.eks += c.eks; a.kost += c.kost; a.sek.add(l.sek); agg.set(k, a); });
