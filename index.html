@@ -559,6 +559,84 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
   #scanner.hurtig.vare .bot{display:flex}
   #scanner.hurtig .hp-pad button{min-height:64px;font-size:26px}
 }
+/* ===== Utskrifter: rapport, tellelister og teljeskjema ===== */
+.doc{font-family:"Helvetica Neue",Helvetica,Arial,Roboto,system-ui,sans-serif;color:#000;font-size:9pt;line-height:1.4;letter-spacing:0}
+.doc .dim{color:#5A5F63}
+.doc .raud{color:#C62828}
+.doc .nw{white-space:nowrap}
+.doc h1{font-size:22pt;line-height:1.12;font-weight:700;margin:0;letter-spacing:-.3pt}
+.doc h1.d-h1s{font-size:16pt}
+.doc h2{font-size:11pt;font-weight:700;margin:5mm 0 1.8mm;padding:0;border:0}
+.doc .d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;margin-bottom:5mm}
+.doc .d-logo{max-height:12mm;max-width:58mm;object-fit:contain}
+.doc .d-logo-s{max-height:9mm;max-width:40mm;object-fit:contain;align-self:flex-start}
+.doc .d-firma{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:8.5pt;color:#5A5F63;line-height:1.45}
+.doc .d-firma b{color:#000;font-size:9.5pt}
+.doc .d-over{font-size:10pt;color:#5A5F63;margin-bottom:1.5mm}
+.doc .d-lead{font-size:9.5pt;color:#5A5F63;margin:1.5mm 0 0;max-width:175mm}
+.doc .d-hero{margin:5mm 0 1mm;padding:4mm 6mm;border-left:2.2mm solid #EE5833;background:#F3F4F4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc .d-hero-l{font-size:10pt;font-weight:600}
+.doc .d-hero-tal{font-size:30pt;font-weight:700;letter-spacing:-.6pt;line-height:1.1;margin:1.2mm 0 1.5mm;font-variant-numeric:tabular-nums}
+.doc .d-hero-tal small{font-size:14pt;font-weight:600;color:#5A5F63;letter-spacing:0}
+.doc .d-hero-sub{font-size:8.5pt;color:#5A5F63}
+.doc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.doc th,.doc td{border-bottom:.5pt solid #CFD3D5;padding:1.5mm 1.6mm;text-align:left;vertical-align:top}
+.doc th{background:none;font-size:7.6pt;font-weight:600;color:#5A5F63;text-transform:none;letter-spacing:0;border-bottom:1pt solid #000;vertical-align:bottom}
+.doc tr.sum td{font-weight:700;border-top:1pt solid #000;border-bottom:0;background:none}
+.doc .d-verd td{padding:1.6mm 1.6mm}
+.doc .d-verd tr.sum td{font-size:10.5pt;padding-top:2.6mm}
+.doc .d-fakta{display:grid;grid-template-columns:38mm 1fr;gap:1.3mm 4mm;margin:0;font-size:8.8pt}
+.doc .d-fakta dt{color:#5A5F63}
+.doc .d-fakta dd{margin:0}
+.doc .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8.5pt}
+.doc .d-note{font-size:8pt;color:#5A5F63;margin:4.5mm 0 0;max-width:165mm}
+.doc .d-sig{break-inside:avoid}
+.doc .sig{display:grid;grid-template-columns:1fr 1fr;gap:0 10mm;break-inside:avoid}
+.doc .sig.sig3{grid-template-columns:1fr 1fr 1fr}
+.doc .sig div{border-top:.7pt solid #000;padding-top:1.2mm;font-size:7.8pt;color:#5A5F63;margin-top:11mm}
+.doc .d-foot{margin-top:2.5mm;font-size:7.5pt;color:#5A5F63}
+.doc .d-forside .sig div{margin-top:8.5mm}
+.doc .d-overs td{vertical-align:middle}
+.doc .d-tomme{font-size:8.3pt;color:#5A5F63;margin:5mm 0 0;max-width:170mm}
+/* hyllekoden – same som merkelappen på reolen */
+.doc .tag-kode{display:inline-block;background:#EE5833;color:#fff;font-weight:800;font-size:8pt;line-height:1;padding:.9mm 1.5mm;border-radius:.9mm;margin-right:2mm;vertical-align:.2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc .tag-kode.stor{font-size:22pt;padding:2.4mm 3.2mm 2.2mm;border-radius:1.6mm;letter-spacing:-.4pt;margin:0;flex:none}
+.doc .tag-kode.ukur{background:#7B3FA0}
+.doc .tag-kode.stor.ukur{font-size:14pt;padding:3.4mm 3.2mm}
+/* tellelister etter kvarandre */
+.doc .liste{break-inside:avoid;margin:0 0 11mm}
+.doc .liste-ukur{break-before:page}
+.doc .liste-h{display:flex;align-items:center;gap:4.5mm;padding-bottom:3mm;margin-bottom:.5mm;border-bottom:1pt solid #000}
+.doc .liste-t{flex:1;min-width:0}
+.doc .liste-t h2{font-size:14pt;margin:0 0 .8mm}
+.doc .liste-t .dim{font-size:8.3pt}
+.doc .liste-sum{text-align:right;white-space:nowrap}
+.doc .liste-sum span{display:block;font-size:7.6pt;color:#5A5F63}
+.doc .liste-sum b{font-size:13pt;font-variant-numeric:tabular-nums}
+.doc .liste .sig div{margin-top:9mm}
+.doc .liste .d-tab thead th{border-bottom:.7pt solid #000}
+.doc .vn{font-variant-numeric:tabular-nums;white-space:nowrap}
+.doc .ean{font-size:7pt;color:#5A5F63}
+.doc .tid{font-size:7pt;color:#5A5F63;white-space:nowrap}
+.doc .vekt{font-size:7.6pt;color:#5A5F63;font-style:normal}
+/* tomme teljeskjema */
+.doc .d-skjema .liste-h{border-bottom:0;padding-bottom:0}
+.doc .d-felt{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5mm;margin:4mm 0 3mm}
+.doc .d-felt div{border:.7pt solid #000;border-radius:1.2mm;height:10mm;padding:1mm 2mm;font-size:7.6pt;color:#5A5F63}
+.doc .d-skriv td{height:8.1mm;padding-top:.6mm;padding-bottom:.6mm;vertical-align:middle}
+.doc .d-skjema .sig div{margin-top:8mm}
+.doc .d-skriv tbody tr:nth-child(even) td{background:#F5F6F6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc .d-skriv td.mengd{border-left:.5pt solid #CFD3D5;border-right:.5pt solid #CFD3D5}
+.doc .d-tips{font-size:7.8pt;color:#5A5F63;margin:2.5mm 0 0}
+/* utkast */
+.doc .wm{border:0;border-left:1.2mm solid #C62828;background:#FDECEA;color:#C62828;font-weight:700;font-size:8pt;letter-spacing:0;text-align:left;padding:1.2mm 3mm;margin:0 0 4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc .wm-diag{display:none}
+/* status-merke */
+.doc .dtag{font-size:6.8pt;font-weight:700;letter-spacing:0;padding:.3mm 1.4mm;border-radius:.8mm;margin-left:1.6mm}
+@media print{
+  .doc .wm-diag{display:block;position:fixed;top:42%;left:0;right:0;text-align:center;font-size:110pt;font-weight:800;color:rgba(198,40,40,.06);transform:rotate(-28deg);pointer-events:none;z-index:10}
+  .doc{font-size:9pt}
+}
 </style>
 </head>
 <body>
@@ -1243,7 +1321,7 @@ function kodeFraLinje(c){
 }
 function ikkjeIVarelista(l){ const it = l.key && CAT.items[l.key]; return !it || !!it.manuell; }
 function linjeTaggar(l){ return `${l.ukurant ? '<span class="ltag ukur">Ukurant</span>' : ''}${ikkjeIVarelista(l) ? '<span class="ltag ny">Ikkje i varelista</span>' : ''}`; }
-function dokTaggar(l){ return `${l.ukurant ? '<span class="dtag ukur">UKURANT</span>' : ''}${ikkjeIVarelista(l) ? '<span class="dtag ny">IKKJE I VARELISTA</span>' : ''}${utanPrisL(l) ? '<span class="dtag utanpris">MANGLAR INNKJØPSPRIS</span>' : ''}`; }
+function dokTaggar(l){ return `${l.ukurant ? '<span class="dtag ukur">Ukurant</span>' : ''}${ikkjeIVarelista(l) ? '<span class="dtag ny">Ikkje i varelista</span>' : ''}${utanPrisL(l) ? '<span class="dtag utanpris">Manglar innkjøpspris</span>' : ''}`; }
 function utanPrisL(l){ return !(innprisL(l) > 0); }
 /* Administrator: lagrar kodar som tellarane har kopla til varer, i den delte varelista */
 function kodarFraLinjer(){
@@ -2694,8 +2772,8 @@ function avslutt(){
 
 /* ----- dokumentbyggjar ----- */
 function docStyleTag(extra){
-  const left = `${T.meta.firma} · ${T.meta.namn} · per ${fmtDato(T.meta.perDato)}`.replace(/["\\<>]/g, '');
-  return `<style>@page{@bottom-left{content:"${left}";font-size:7.5pt;color:#666;font-family:Arial,sans-serif}@bottom-right{content:"Side " counter(page) " av " counter(pages);font-size:7.5pt;color:#666;font-family:Arial,sans-serif}}${extra || ''}</style>`;
+  const left = `${T.meta.firma} – ${T.meta.namn}, per ${fmtDato(T.meta.perDato)}`.replace(/["\\<>]/g, '');
+  return `<style>@page{@bottom-left{content:"${left}";font-size:7.5pt;color:#5A5F63;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}@bottom-right{content:"Side " counter(page) " av " counter(pages);font-size:7.5pt;color:#5A5F63;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}}${extra || ''}</style>`;
 }
 function showPreview(title, pagesHTML){
   const root = $('#print-root');
@@ -2706,99 +2784,121 @@ function showPreview(title, pagesHTML){
   root.scrollTop = 0;
 }
 function closePreview(){ document.body.classList.remove('preview'); $('#print-root').innerHTML = ''; if (showPreview.prevTitle) document.title = showPreview.prevTitle; showPreview.prevTitle = null; }
+/* ---------- utskrifter: felles ---------- */
+const orgnrFmt = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 9 ? d.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : String(v || ''); };
+function tbTag(code, kl){ return `<span class="tag-kode${kl ? ' ' + kl : ''}">${esc(code)}</span>`; }
+function sekStad(s){ const a = [omrNamn(s.omr) || '', s.stad || ''].map(x => String(x).trim()).filter(Boolean); return [...new Set(a)].join(', '); }
+function namnListe(a){ return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1]; }
+function dokHovud(M){
+  const l = tbLogoImg('d-logo');
+  return `<header class="d-head">${l || '<span></span>'}<div class="d-firma"><b>${esc(M.firma || '')}</b>${M.orgnr ? `<span>Org.nr. ${esc(orgnrFmt(M.orgnr))}</span>` : ''}${M.stad ? `<span>${esc(M.stad)}</span>` : ''}</div></header>`;
+}
+function linjeRad(l, c, i, medListe){
+  return `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c dim">${i + 1}</td>${medListe ? `<td>${tbTag(l.sek)}</td>` : ''}<td class="vn">${esc(l.varenr || '')}${l.ean ? `<div class="ean">${esc(l.ean)}</div>` : ''}</td><td>${esc(l.namn)}${medListe ? dokTaggar({...l, ukurant:false}) : dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="tid">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ', e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="tid">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`;
+}
+const LINJE_HOVUD = medListe => `<thead><tr><th class="c">Nr</th>${medListe ? '<th>Liste</th>' : ''}<th>Varenr. og strekkode</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt</th></tr></thead>`;
+
 async function buildRapport(opt = {}){
   const S = summary(), t = S.tot, M = T.meta;
   const sum = await kontrollsum(S);
   const utkast = !locked();
-  const wm = utkast ? '<div class="wm">UTKAST – VARETELLINGA ER IKKJE AVSLUTTA</div>' : '';
-  const firmaLine = `${esc(M.firma)}${M.orgnr ? ' · Org.nr. ' + esc(M.orgnr) : ''}${M.stad ? ' · ' + esc(M.stad) : ''}`;
+  const wm = utkast ? '<div class="wm">Utkast. Varetellinga er ikkje avslutta, og tala kan endre seg.</div>' : '';
+  const diag = utkast ? '<div class="wm-diag">Utkast</div>' : '';
   const tellarar = Object.keys(S.perTellar).sort();
   const ferdigN = S.sek.length - S.ikkjeFerdig.length;
   const D = dobbelGroups(), dOpenN = D.filter(g => !g.ok).length;
-  let p1 = `<section class="page">${wm}
-    ${tbLogoImg('rlogo')}<div class="firm">${firmaLine}</div>
+  const med = S.sek.filter(s => S.perSek[s.id].n);
+  const uk = ukurantRader(S);
+  const p1 = `<section class="page d-forside">${wm}
+    ${dokHovud(M)}
+    <div class="d-over">${esc(M.namn)}</div>
     <h1>Varetelling per ${esc(fmtLangDato(M.perDato))}</h1>
-    <div class="sub">Spesifikasjon av varebeholdning med varens art, mengd med måleeining og verdi per vare (bokføringsforskrifta § 6-1)</div>
-    <h2>Tellingsinformasjon</h2>
-    <table class="info"><tbody>
-      <tr><td>Telling</td><td><b>${esc(M.namn)}</b></td></tr>
-      <tr><td>Varebeholdning per</td><td><b>${esc(fmtDato(M.perDato))}</b></td></tr>
-      <tr><td>Talt i perioden</td><td>${t.tid0 ? esc(fmtDT(t.tid0)) + ' – ' + esc(fmtDT(t.tid1)) : '–'}</td></tr>
-      <tr><td>Tellelister (seksjonar)</td><td>${S.sek.length} lister, nummererte ${esc(S.sek[0].id)}–${esc(S.sek[S.sek.length - 1].id)} · ${ferdigN} merka ferdige${S.tomme.length ? ' · ' + S.tomme.length + ' utan varer' : ''}</td></tr>
-      <tr><td>Varelinjer</td><td>${t.n} linjer${t.vekt ? ` (av dei ${t.vekt} talde ved veging)` : ''}</td></tr>
-      <tr><td>Talt av</td><td>${tellarar.length ? tellarar.map(n => `${esc(n)} (${S.perTellar[n]})`).join(', ') : '–'}</td></tr>
-      <tr><td>Avslutta</td><td>${locked() ? esc(fmtDT(T.avslutta.tid)) + ' av ' + esc(T.avslutta.av) : '<b style="color:#B3261E">Ikkje avslutta (utkast)</b>'}</td></tr>
-      <tr><td>Kontroll av dobbelttelling</td><td>${D.length ? `${D.length} varer er talde meir enn éin gong · ${D.length - dOpenN} kontrollerte${dOpenN ? ` · <b style="color:#B3261E">${dOpenN} ikkje kontrollerte</b>` : ''}` : 'Ingen varer er talde meir enn éin gong'}</td></tr>
-      ${t.utanPris ? `<tr><td>Linjer utan innkjøpspris</td><td><b style="color:#B3261E">${t.utanPris} ${t.utanPris === 1 ? 'linje er verdsett' : 'linjer er verdsette'} til 0 kr</b><span class="dtag utanpris">MANGLAR INNKJØPSPRIS</span></td></tr>` : ''}
-      ${t.ukurN ? `<tr><td>Ukurante varer</td><td>${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'} merka ukurant, kostverdi ${kr(t.ukurKost)} kr – sjå eiga liste<span class="dtag ukur">UKURANT</span></td></tr>` : ''}
-      ${t.nyN ? `<tr><td>Ikkje i varelista</td><td>${t.nyN} ${t.nyN === 1 ? 'linje' : 'linjer'} lagt inn manuelt under teljinga<span class="dtag ny">IKKJE I VARELISTA</span></td></tr>` : ''}
-      <tr><td>Kontrollsum</td><td style="font-family:monospace">${sum}</td></tr>
-    </tbody></table>
-    <h2>Samandrag per mva-sats</h2>
-    <table><thead><tr><th>Mva-sats</th><th class="n">Linjer</th><th class="n">Utsalsverdi inkl. mva</th><th class="n">Mva</th><th class="n">Utsalsverdi eks. mva</th><th class="n">Kostverdi</th></tr></thead><tbody>
-      ${Object.keys(S.perMva).sort((a,b) => b - a).map(k => { const m = S.perMva[k]; return `<tr><td>${k} %</td><td class="n">${m.n}</td><td class="n">${kr(m.inkl)}</td><td class="n">${kr(m.mva)}</td><td class="n">${kr(m.eks)}</td><td class="n">${kr(m.kost)}</td></tr>`; }).join('')}
-      <tr class="sum"><td>Sum</td><td class="n">${t.n}</td><td class="n">${kr(t.inkl)}</td><td class="n">${kr(t.mva)}</td><td class="n">${kr(t.eks)}</td><td class="n">${kr(t.kost)}</td></tr>
-    </tbody></table>
+    <p class="d-lead">Spesifikasjon av varebeholdninga med art, mengd, måleeining og verdi per vare (bokføringsforskrifta § 6-1).</p>
+    <div class="d-hero">
+      <div class="d-hero-l">Varebeholdning til balansen</div>
+      <div class="d-hero-tal">${kr(t.balanse)}<small> kr</small></div>
+      <div class="d-hero-sub">Kostverdi ${kr(t.kost)} kr${t.ukurans ? `, minus ${kr(t.ukurans)} kr i nedskriving for ukurans` : ''}. Alle varer er verdsette til innkjøpspris eks. mva.</div>
+    </div>
     <h2>Verdsetjing</h2>
-    <table><tbody>
-      <tr><td>Kostverdi, mengd × innkjøpspris eks. mva (${t.n - t.utanPris} linjer)</td><td class="n">${kr(t.kost)}</td></tr>
-      ${t.utanPris ? `<tr><td>Linjer utan innkjøpspris (${t.utanPris}) – verdsette til 0 kr</td><td class="n">${kr(0)}</td></tr>` : ''}
-      <tr class="sub"><td>Sum kostverdi</td><td class="n">${kr(t.kost)}</td></tr>
-      ${t.ukurN ? `<tr><td class="meth">Herav varer merka ukurant (${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'}) – grunnlag for nedskriving</td><td class="n meth">${kr(t.ukurKost)}</td></tr>` : ''}
-      <tr><td>Nedskriving for ukurans${M.ukuransTekst ? ' – ' + esc(M.ukuransTekst) : ''}</td><td class="n">${t.ukurans ? '− ' + kr(t.ukurans) : kr(0)}</td></tr>
+    <table class="d-verd"><tbody>
+      <tr><td>Kostverdi, mengd × innkjøpspris eks. mva</td><td class="n dim">${t.n - t.utanPris} linjer</td><td class="n">${kr(t.kost)}</td></tr>
+      ${t.utanPris ? `<tr class="utanpris"><td>Linjer utan innkjøpspris, verdsette til 0 kr<span class="dtag utanpris">Manglar innkjøpspris</span></td><td class="n dim">${t.utanPris} ${t.utanPris === 1 ? 'linje' : 'linjer'}</td><td class="n">${kr(0)}</td></tr>` : ''}
+      ${t.ukurN ? `<tr class="ukur"><td>Herav ukurante varer, sjå eiga liste</td><td class="n dim">${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'}</td><td class="n dim">${kr(t.ukurKost)}</td></tr>` : ''}
+      <tr><td>Nedskriving for ukurans${M.ukuransTekst ? ': ' + esc(M.ukuransTekst) : ''}</td><td></td><td class="n">${t.ukurans ? '− ' + kr(t.ukurans) : kr(0)}</td></tr>
+      <tr class="sum"><td>Varebeholdning til balansen per ${esc(fmtDato(M.perDato))}</td><td></td><td class="n">${kr(t.balanse)}</td></tr>
     </tbody></table>
-    <div class="box"><span>Varebeholdning til balansen per ${esc(fmtDato(M.perDato))}</span><span>kr ${kr(t.balanse)}</span></div>
-    <p class="note">Alle varer er talde fysisk og registrerte per vare med varetekst, mengd og måleeining på nummererte tellelister (éi liste per reol/seksjon). Pris er utsalspris inkl. mva henta frå kassasystemet eller lagt inn manuelt der vara ikkje finst i kassa. Utsalsverdi eks. mva = utsalsverdi inkl. mva ÷ (1 + mva-sats). Kostverdi = mengd × innkjøpspris eks. mva (netto innkjøpspris etter rabatt, frå varelista). Småvarer som skruar og muttrar er talde ved veging: vekt per eining er målt på ei prøve, og mengda er rekna ut frå totalvekta – utrekninga står på kvar linje. Kvar linje har namnet på den som talde, og tidspunkt.</p>
-    <div class="sigblock"><h2>Signaturar</h2>
-    <div class="sig">
+    <h2>Om teljinga</h2>
+    <dl class="d-fakta">
+      <dt>Status</dt><dd>${locked() ? `Avslutta ${esc(fmtDT(T.avslutta.tid))} av ${esc(T.avslutta.av)}` : '<b class="raud">Ikkje avslutta (utkast)</b>'}</dd>
+      <dt>Talt</dt><dd>${t.tid0 ? esc(fmtDT(t.tid0)) + ' – ' + esc(fmtDT(t.tid1)) : '–'}</dd>
+      <dt>Tellelister</dt><dd>${S.sek.length} lister frå ${esc(S.sek[0] ? S.sek[0].id : '')} til ${esc(S.sek.length ? S.sek[S.sek.length - 1].id : '')}. ${ferdigN} er merka ferdige${S.tomme.length ? `, ${S.tomme.length} har ingen varer` : ''}.</dd>
+      <dt>Varelinjer</dt><dd>${t.n}${t.vekt ? `, av dei ${t.vekt} talde ved veging` : ''}</dd>
+      <dt>Talt av</dt><dd>${tellarar.length ? esc(namnListe(tellarar.map(n => `${n} (${S.perTellar[n]})`))) : '–'}</dd>
+      <dt>Dobbelttelling</dt><dd>${D.length ? `${D.length} varer er talde meir enn éin gong, ${D.length - dOpenN} er kontrollerte${dOpenN ? `. <b class="raud">${dOpenN} er ikkje kontrollerte.</b>` : '.'}` : 'Ingen varer er talde meir enn éin gong.'}</dd>
+      ${t.nyN ? `<dt>Ikkje i varelista</dt><dd>${t.nyN} ${t.nyN === 1 ? 'linje er lagd' : 'linjer er lagde'} inn manuelt under teljinga<span class="dtag ny">Ikkje i varelista</span></dd>` : ''}
+      <dt>Utsalsverdi</dt><dd>${kr(t.inkl)} kr inkl. mva, til informasjon</dd>
+      <dt>Kontrollsum</dt><dd class="mono">${sum}</dd>
+    </dl>
+    <p class="d-note">Alle varer er talde fysisk og førte per vare med varetekst, mengd og måleeining på nummererte tellelister, éi liste per reol eller seksjon. Kostverdien er mengd × innkjøpspris eks. mva, netto etter rabatt, frå varelista. Småvarer som skruar er talde ved veging: vekta per eining er målt på ei prøve, og mengda er rekna ut frå totalvekta. Kvar linje har namnet på den som talde, og tidspunktet.</p>
+    <div class="d-sig"><h2>Signaturar</h2><div class="sig sig3">
       ${(tellarar.length ? tellarar : ['', '']).map(n => `<div>Talt av${n ? ': ' + esc(n) : ''}</div>`).join('')}
-      <div>Kontrollert av (namn og signatur)</div>
-      <div>Dagleg leiar / styreleiar (namn og signatur)</div>
+      <div>Kontrollert av</div>
+      <div>Dagleg leiar eller styreleiar</div>
       <div>Stad og dato</div>
     </div></div>
-    <div class="foot">Laga i Varetelling v${APP_VER} ${esc(fmtDT(nowISO()))}. Vedlegg: samandrag per telleliste og ${S.sek.length - S.tomme.length} tellelister med varelinjer${t.ukurN ? ', og liste over ukurante varer' : ''}.</div>
+    <div class="d-foot">Laga i Varetelling ${esc(APP_VER)} ${esc(fmtDT(nowISO()))}. Vedlegg: oversikt over tellelistene, ${med.length} tellelister med varelinjer${uk.length ? ' og liste over ukurante varer' : ''}.</div>
   </section>`;
-  let p2 = `<section class="page">${wm}${tbLogoImg('rlogo')}<div class="firm">${firmaLine}</div><h1 style="font-size:14pt">Samandrag per telleliste</h1><div class="sub">${esc(M.namn)} · varebeholdning per ${esc(fmtDato(M.perDato))}</div>
-    <table style="margin-top:3mm"><thead><tr><th>Liste</th><th>Seksjon / plassering</th><th class="n">Linjer</th><th class="n">Inkl. mva</th><th class="n">Eks. mva</th><th class="n">Kostverdi</th><th>Talt av</th><th>Ferdig</th></tr></thead><tbody>
-    ${S.sek.map(s => { const p = S.perSek[s.id], st = T.status[s.id]; return `<tr><td><b>${s.id}</b></td><td>${esc(s.namn)} <span class="meth">· ${esc(s.stad || '')}</span></td><td class="n">${p.n}</td><td class="n">${kr(p.inkl)}</td><td class="n">${kr(p.eks)}</td><td class="n">${kr(p.kost)}</td><td class="meth">${Object.keys(p.tellarar).map(n => esc(n.split(' ')[0])).join(', ') || '–'}</td><td class="meth">${st && st.ferdig ? esc(fmtDato(st.tid)) + ' ' + esc(fmtKl(st.tid)) + ' ' + esc((st.av || '').split(' ')[0]) : (p.n ? '<b>Ikkje merka ferdig</b>' : 'Ingen varer')}</td></tr>`; }).join('')}
-    <tr class="sum"><td></td><td>Sum</td><td class="n">${t.n}</td><td class="n">${kr(t.inkl)}</td><td class="n">${kr(t.eks)}</td><td class="n">${kr(t.kost)}</td><td></td><td></td></tr>
-    ${t.ukurN ? `<tr class="ukur"><td></td><td>Herav ukurante varer (eiga liste)</td><td class="n">${t.ukurN}</td><td></td><td></td><td class="n">${kr(t.ukurKost)}</td><td></td><td></td></tr>` : ''}
-    </tbody></table></section>`;
+  const p2 = `<section class="page">${wm}
+    <h1 class="d-h1s">Oversikt over tellelistene</h1>
+    <p class="d-lead">${esc(M.namn)}, varebeholdning per ${esc(fmtDato(M.perDato))}.</p>
+    <table class="d-tab d-overs"><thead><tr><th>Liste</th><th>Stad</th><th class="n">Linjer</th><th class="n">Kostverdi</th><th>Talt av</th><th>Ferdig</th></tr></thead><tbody>
+    ${med.map(s => { const p = S.perSek[s.id], st = T.status[s.id]; return `<tr><td class="nw">${tbTag(s.id)}<b>${esc(s.namn)}</b></td><td class="dim">${esc(sekStad(s))}</td><td class="n">${p.n}</td><td class="n">${kr(p.kost)}</td><td class="dim">${esc(namnListe(Object.keys(p.tellarar).map(n => n.split(' ')[0])))}</td><td class="dim nw">${st && st.ferdig ? esc(fmtDato(st.tid)) + ' kl. ' + esc(fmtKl(st.tid)) : '<b class="raud">Ikkje merka ferdig</b>'}</td></tr>`; }).join('')}
+    <tr class="sum"><td>Sum, ${med.length} lister</td><td></td><td class="n">${t.n}</td><td class="n">${kr(t.kost)}</td><td></td><td></td></tr>
+    ${t.ukurN ? `<tr class="ukur"><td colspan="2">Herav ukurante varer, sjå eiga liste</td><td class="n">${t.ukurN}</td><td class="n">${kr(t.ukurKost)}</td><td></td><td></td></tr>` : ''}
+    </tbody></table>
+    ${S.tomme.length ? `<p class="d-tomme"><b>Lister utan varer (${S.tomme.length}):</b> ${S.tomme.map(s => `${esc(s.id)} ${esc(s.namn)}`).join(', ')}.</p>` : ''}
+  </section>`;
   let lists = '';
-  S.sek.forEach(s => {
-    const rows = S.rows.filter(r => r.l.sek === s.id); if (!rows.length) return;
+  med.forEach((s, i) => {
+    const rows = S.rows.filter(r => r.l.sek === s.id);
     const p = S.perSek[s.id], st = T.status[s.id];
-    lists += `<section class="page">${wm}
-      <div class="lh"><div><div class="firm">Telleliste · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum">${s.id}</div><div style="font-size:12pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div></div></div>
-      <div class="sub" style="margin:2mm 0">Talt av: ${Object.keys(p.tellarar).map(n => esc(n) + ' (' + p.tellarar[n] + ')').join(', ')} · ${st && st.ferdig ? 'Ferdig ' + esc(fmtDT(st.tid)) + ' (' + esc(st.av) + ')' : 'Ikkje merka ferdig'}</div>
-      <table><thead><tr><th class="c">Nr</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt av / tid</th></tr></thead><tbody>
-      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
-      <tr class="sum"><td></td><td colspan="5">Sum ${s.id} – ${rows.length} linjer${rows.some(r => r.l.ukurant) ? ` <span class="meth">(herav ukurant ${kr(rows.filter(r => r.l.ukurant).reduce((a, r) => a + r.c.kost, 0))} – sjå eiga liste)</span>` : ''}</td><td class="n">${kr(p.kost)}</td><td></td></tr>
+    const ukS = rows.filter(r => r.l.ukurant).reduce((a, r) => a + r.c.kost, 0);
+    lists += `<div class="liste">
+      <div class="liste-h">${tbTag(s.id, 'stor')}
+        <div class="liste-t"><h2>${esc(s.namn)}</h2><div class="dim">${esc(sekStad(s))}. Telleliste ${i + 1} av ${med.length}, varebeholdning per ${esc(fmtDato(M.perDato))}.</div>
+        <div class="dim">Talt av ${esc(namnListe(Object.keys(p.tellarar).map(n => `${n} (${p.tellarar[n]})`)))}. ${st && st.ferdig ? `Ferdig ${esc(fmtDT(st.tid))}, ${esc(st.av)}.` : '<b class="raud">Ikkje merka ferdig.</b>'}</div></div>
+        <div class="liste-sum"><span>Kostverdi</span><b>${kr(p.kost)}</b></div></div>
+      <table class="d-tab">${LINJE_HOVUD(false)}<tbody>
+      ${rows.map(({l, c}, j) => linjeRad(l, c, j, false)).join('')}
+      <tr class="sum"><td></td><td colspan="5">Sum ${esc(s.id)}, ${rows.length} ${rows.length === 1 ? 'linje' : 'linjer'}${ukS ? ` <span class="dim" style="font-weight:400">(herav ukurant ${kr(ukS)}, sjå eiga liste)</span>` : ''}</td><td class="n">${kr(p.kost)}</td><td></td></tr>
       </tbody></table>
-      <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Signatur tellar</div><div>Kontrollert av</div><div>Dato</div></div>
-    </section>`;
+      <div class="sig sig3"><div>Signatur tellar</div><div>Kontrollert av</div><div>Dato</div></div>
+    </div>`;
   });
-  const ukListe = ukurantListeHTML(S, wm);
-  if (opt.berreLister) return docStyleTag() + ((lists + ukListe) || `<section class="page"><h1 style="font-size:14pt">Ingen tellelister med varer enno</h1><div class="sub">Tellelistene kjem med her når det er talt varer i seksjonane.</div></section>`);
-  return docStyleTag() + p1 + p2 + lists + ukListe;
+  const ukListe = ukurantListeHTML(S);
+  const flyt = (lists || ukListe) ? `<section class="page d-flyt">${wm}${lists}${ukListe}</section>` : '';
+  if (opt.berreLister) return docStyleTag() + diag + (flyt || `<section class="page"><h1 class="d-h1s">Ingen tellelister med varer enno</h1><p class="d-lead">Tellelistene kjem med her når det er talt varer i seksjonane.</p></section>`);
+  return docStyleTag() + diag + p1 + p2 + flyt;
 }
 /* Ukurante varer på eiga liste (varene står òg på tellelista der dei vart talde) */
 function ukurantRader(S){
   const ord = {}; S.sek.forEach((s, i) => ord[s.id] = i);
   return S.rows.filter(r => r.l.ukurant).sort((a, b) => (ord[a.l.sek] ?? 999) - (ord[b.l.sek] ?? 999) || String(a.l.tid).localeCompare(String(b.l.tid)));
 }
-function ukurantListeHTML(S, wm){
+function ukurantListeHTML(S){
   const uk = ukurantRader(S); if (!uk.length) return '';
   const M = T.meta, t = S.tot, sum = round2(uk.reduce((a, r) => a + r.c.kost, 0));
-  return `<section class="page">${wm}
-    <div class="lh"><div><div class="firm">Liste over ukurante varer · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum" style="color:#7B3FA0">Ukurante varer</div><div class="sub">Varer merka ukurant under teljinga – grunnlag for nedskriving. Varene står òg på tellelista der dei vart talde, og er med i kostverdien der.</div></div></div>
-    <table style="margin-top:3mm"><thead><tr><th class="c">Nr</th><th>Liste</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt av / tid</th></tr></thead><tbody>
-    ${uk.map(({l, c}, i) => `<tr class="ukur${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td><b>${esc(l.sek)}</b></td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${utanPrisL(l) ? '<span class="dtag utanpris">MANGLAR INNKJØPSPRIS</span>' : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
-    <tr class="sum"><td></td><td colspan="6">Sum ukurante varer – ${uk.length} ${uk.length === 1 ? 'linje' : 'linjer'}</td><td class="n">${kr(sum)}</td><td></td></tr>
-    <tr class="sub"><td></td><td colspan="6">Nedskriving for ukurans${M.ukuransTekst ? ' – ' + esc(M.ukuransTekst) : ''} (sett under Oppsett)</td><td class="n">${t.ukurans ? '− ' + kr(t.ukurans) : kr(0)}</td><td></td></tr>
+  return `<div class="liste liste-ukur">
+    <div class="liste-h">${tbTag('Ukurant', 'stor ukur')}
+      <div class="liste-t"><h2>Ukurante varer</h2><div class="dim">Varer merka ukurant under teljinga, grunnlag for nedskriving. Varene står òg på tellelista der dei vart talde, og er med i kostverdien der.</div></div>
+      <div class="liste-sum"><span>Kostverdi</span><b>${kr(sum)}</b></div></div>
+    <table class="d-tab">${LINJE_HOVUD(true)}<tbody>
+    ${uk.map(({l, c}, i) => linjeRad(l, c, i, true)).join('')}
+    <tr class="sum"><td></td><td colspan="6">Sum ukurante varer, ${uk.length} ${uk.length === 1 ? 'linje' : 'linjer'}</td><td class="n">${kr(sum)}</td><td></td></tr>
+    <tr><td></td><td colspan="6">Nedskriving for ukurans${M.ukuransTekst ? ': ' + esc(M.ukuransTekst) : ''} (sett under Oppsett)</td><td class="n">${t.ukurans ? '− ' + kr(t.ukurans) : kr(0)}</td><td></td></tr>
     </tbody></table>
-    <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Vurdert av</div><div>Godkjent av</div><div>Dato</div></div>
-  </section>`;
+    <div class="sig sig3"><div>Vurdert av</div><div>Godkjent av</div><div>Dato</div></div>
+  </div>`;
 }
 async function rapportPrint(opt = {}){
   showPreview(opt.berreLister ? `Tellelister ${T.meta.namn}` : `${T.meta.namn} – ${T.meta.firma || 'rapport'}`, `<section class="page">${opt.berreLister ? 'Lagar tellelistene…' : 'Lagar rapport…'}</section>`);
@@ -2842,20 +2942,22 @@ function printLister(){
   const M = T.meta; const ids = allSek().filter(s => listerSel.sek.has(s.id));
   if (!ids.length) return toast('Vel minst éin seksjon', 'err');
   const kj = ($('#ls-kjelde') && $('#ls-kjelde').value) || T.id;
-  let html = docStyleTag(`.doc td{height:8.6mm;vertical-align:middle}`);
-  ids.forEach(s => {
+  let html = docStyleTag();
+  ids.forEach((s, i) => {
     const items = listerSel.type === 'varer' ? listerItems(s.id, kj) : [];
     const blanks = listerSel.type === 'varer' ? Math.max(listerSel.ekstra, listerSel.rader - items.length) : listerSel.rader;
     let n = 0;
-    html += `<section class="page">
-      <div class="lh"><div>${tbLogoImg('llogo')}<div class="firm">${esc(M.firma)} · Telleliste</div><div class="lnum">${s.id}</div><div style="font-size:13pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')} · ${esc(M.namn)}, varebeholdning per ${esc(fmtDato(M.perDato))}</div></div></div>
-      <div class="fld"><div>Talt av:</div><div>Dato:</div><div>Kl.:</div></div>
-      <table><thead><tr><th class="c" style="width:7mm">Nr</th><th style="width:40mm">Strekkode</th><th style="width:20mm">Varenr.</th><th>Varetekst</th><th style="width:13mm">Eining</th><th class="n" style="width:20mm">Mengd</th><th style="width:30mm">Merknad / vekt</th></tr></thead><tbody>
-      ${items.map(it => `<tr><td class="c">${++n}</td><td>${it.ean ? barcodeSVG(it.ean, {h:6.2, mw:.22, fs:2}) : (it.varenr ? barcodeSVG(it.varenr, {h:6.2, mw:.22, fs:2}) : '')}</td><td>${esc(it.varenr || '')}</td><td>${esc(it.namn)}</td><td>${esc(einT(it.eining || 'stk'))}</td><td></td><td></td></tr>`).join('')}
-      ${Array.from({length:blanks}, () => `<tr class="blankrow"><td class="c">${++n}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}
+    html += `<section class="page d-skjema">
+      <div class="liste-h">${tbTag(s.id, 'stor')}
+        <div class="liste-t"><h2>${esc(s.namn)}</h2><div class="dim">${esc(sekStad(s))}. ${esc(M.namn)}, varebeholdning per ${esc(fmtDato(M.perDato))}.</div></div>
+        ${tbLogoImg('d-logo-s')}</div>
+      <div class="d-felt"><div>Talt av</div><div>Dato</div><div>Klokka</div></div>
+      <table class="d-tab d-skriv"><thead><tr><th class="c" style="width:7mm">Nr</th><th style="width:38mm">Strekkode</th><th style="width:19mm">Varenr.</th><th>Varetekst</th><th style="width:13mm">Eining</th><th class="n" style="width:22mm">Mengd</th><th style="width:34mm">Merknad eller vekt</th></tr></thead><tbody>
+      ${items.map(it => `<tr><td class="c dim">${++n}</td><td>${it.ean ? barcodeSVG(it.ean, {h:6.2, mw:.22, fs:2}) : (it.varenr ? barcodeSVG(it.varenr, {h:6.2, mw:.22, fs:2}) : '')}</td><td class="vn">${esc(it.varenr || '')}</td><td>${esc(it.namn)}</td><td>${esc(einT(it.eining || 'stk'))}</td><td class="mengd"></td><td></td></tr>`).join('')}
+      ${Array.from({length:blanks}, () => `<tr><td class="c dim">${++n}</td><td></td><td></td><td></td><td></td><td class="mengd"></td><td></td></tr>`).join('')}
       </tbody></table>
-      <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Signatur tellar</div><div>Lagt inn i appen av / dato</div><div>Kontrollert av</div></div>
-      <div class="foot">Liste ${s.id} av ${ids.length} valde · Skruar o.l.: skriv prøvevekt (t.d. 10 stk = 42 g) og totalvekt i merknad.</div>
+      <div class="sig sig3"><div>Signatur tellar</div><div>Lagt inn i appen av, dato</div><div>Kontrollert av</div></div>
+      <p class="d-tips">Liste ${i + 1} av ${ids.length}. Skruar og liknande: skriv vekta av ei prøve (t.d. 10 stk = 42 g) og totalvekta i merknadsfeltet.</p>
     </section>`;
   });
   showPreview(`Tellelister ${M.namn}`, html);
