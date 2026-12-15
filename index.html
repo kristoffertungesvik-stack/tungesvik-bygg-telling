@@ -559,6 +559,11 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
   #scanner.hurtig.vare .bot{display:flex}
   #scanner.hurtig .hp-pad button{min-height:64px;font-size:26px}
 }
+/* søk og skjema */
+.sugg-talt{display:inline-block;margin-top:4px;font-size:12.5px;font-weight:700;color:#1E6B34;background:rgba(52,199,89,.16);border-radius:6px;padding:1px 8px}
+.sugg-talt.annan{color:#8A5A00;background:rgba(255,204,0,.22)}
+#vareform{scroll-margin-top:72px}
+.line .mid b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
 /* ===== Utskrifter: rapport, tellelister og teljeskjema ===== */
 .doc{font-family:"Helvetica Neue",Helvetica,Arial,Roboto,system-ui,sans-serif;color:#000;font-size:9pt;line-height:1.4;letter-spacing:0}
 .doc .dim{color:#5A5F63}
@@ -1369,12 +1374,30 @@ function strekkodeKnapp(d){
   return `<div class="kk-rad">${n ? '' : '<span class="kk-ingen">Ingen strekkode</span>'}<button type="button" class="btn ghost kk-knapp" data-act="f-kople-ean">📷 ${n ? 'Legg til ny strekkode' : 'Legg til strekkode'}</button></div>`;
 }
 
+/* talde varer i denne teljinga: nøkkel → {her: mengd i seksjonen som er open, andre: andre seksjonar} */
+function taltInfo(){
+  const sek = route.v === 'sek' ? route.id : null, m = new Map();
+  activeLines().forEach(l => { if (!l.key) return; const x = m.get(l.key) || {her:0, andre:new Set()}; if (l.sek === sek) x.her += parseNum(l.antal) || 0; else x.andre.add(l.sek); m.set(l.key, x); });
+  return m;
+}
 function searchCat(q, max=8){
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length) return [];
-  const out = [];
-  for (const it of IDX.list){ if (toks.every(t => it._s.includes(t))){ out.push(it); if (out.length >= max) break; } }
-  return out;
+  const hits = [];
+  for (const it of IDX.list){ if (toks.every(t => it._s.includes(t))) hits.push(it); }
+  if (hits.length < 2) return hits.slice(0, max);
+  const talt = taltInfo(), sek = route.v === 'sek' ? route.id : null;
+  const ord = toks.map(t => new RegExp('(^|[^a-z0-9æøå])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const score = it => {
+    const n = String(it.namn || '').toLowerCase(), tk = talt.get(it.k);
+    let s = tk ? (tk.her ? 120 : 60) : 0;
+    if (sek && tbPlassar(it).includes(sek)) s += 50;
+    if (!it.kjelde) s += 30; else if (!/prisfil/i.test(it.kjelde)) s += 15;
+    if (n.startsWith(toks[0])) s += 20;
+    ord.forEach(re => { if (re.test(n)) s += 8; });
+    return s;
+  };
+  return hits.map(it => [score(it), it]).sort((a, b) => b[0] - a[0] || String(a[1].namn).length - String(b[1].namn).length).slice(0, max).map(x => x[1]);
 }
 function mergeCat(a, b){ return {v:1, items:mergeMap(a.items, b.items), meta:newer(a.meta, b.meta)}; }
 
@@ -2453,7 +2476,7 @@ function viewSek(){
   if (!s) return `<div class="card">Fann ikkje seksjonen «${esc(route.id)}». <a href="#kart">Til kartet</a></div>`;
   const st = T.status[s.id]; const ferdig = !!(st && st.ferdig);
   let h = `<div class="sek-grid"><div class="sek-v"><div class="btnrow" style="margin:0 0 8px"><a class="btn ghost" href="#kart" style="flex:0 0 auto;padding-left:4px">← Kart</a></div>
-  <div class="card"><div class="sek-head"><span class="code">${s.id}</span><div><h1 style="margin:0 0 2px;font-size:19px">${esc(s.namn)}</h1><div class="small muted">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div><div id="sek-status" style="margin-top:6px">${sekStatusHTML(s.id)}</div></div></div></div>`;
+  <div class="card"><div class="sek-head"><span class="code">${s.id}</span><div><h1 style="margin:0 0 2px;font-size:19px">${esc(s.namn)}</h1><div class="small muted">${esc(sekStad(s))}</div><div id="sek-status" style="margin-top:6px">${sekStatusHTML(s.id)}</div></div></div></div>`;
   if (locked()) h += `<div class="banner ok">Teljinga er avslutta – linjene er låste.</div>`;
   else if (ferdig) h += `<div class="banner ok">Seksjonen er merka ferdig. <button class="btn" data-act="sek-opne" style="min-height:36px;margin-left:6px">Opne att for å legge til</button></div>`;
   else {
@@ -2510,20 +2533,21 @@ function formHTML(d){
   const gk = d.key ? 'K:' + d.key : (d.ean ? 'E:' + String(d.ean).replace(/\s+/g, '') : (d.namn ? 'N:' + slug(d.namn) : null));
   const dup = gk ? activeLines().filter(l => l.id !== d.id && grpKey(l) === gk) : [];
   const dupAnnan = dup.some(l => l.sek !== d.sek);
+  const detaljar = `${formEnkel(d) ? `<div class="f-meta"><span>${esc(einT(d.eining || 'stk'))}</span><span>${esc(d.mva)} % mva</span></div>` : `<div class="${VIS_PRIS ? 'row2' : ''}">
+      ${VIS_PRIS ? `<label>Innkjøpspris eks. mva (kr)${d.fromCat ? '' : ' – kan stå tom'}<input data-f="innpris" id="f-pris" type="text" inputmode="decimal" value="${esc(fmtIn(d.innpris))}" autocomplete="off" placeholder="${d.fromCat ? 'Manglar' : 'Veit ikkje'}"></label>` : ''}
+      <label>Eining<select data-f="eining">${EININGAR.map(e => `<option value="${e}" ${e === d.eining ? 'selected' : ''}>${einT(e)}</option>`).join('')}</select></label>
+    </div>
+    <div class="lbl">Mva-sats${d.mva == null || d.mva === '' ? ' <span style="color:var(--err);font-weight:600">– vel for denne vara (15 % mat og drikke, 25 % anna)</span>' : ''}</div>
+    <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>`}`;
   return `<div class="form" id="vareform">
     ${d.id ? `<div class="tag warn" style="margin-bottom:6px">Endrar linje – talt av ${esc(d.tellar || '')} ${esc(fmtDT(d.tid))}</div>` : ''}
-    ${d.fromCat ? `<div class="vare-namn">${esc(d.namn)}</div><div class="vare-meta">${[d.varenr && 'Varenr. ' + esc(d.varenr), d.ean && 'Strekkode ' + esc(d.ean)].filter(Boolean).join(' · ')} ${d.manuell ? '<span class="tag ny">Ikkje i varelista – lagt inn manuelt</span>' : '<span class="tag ok">Frå kassa</span>'}</div>${strekkodeKnapp(d)}`
+    ${d.fromCat ? `<div class="vare-namn">${esc(d.namn)}</div><div class="vare-meta">${[d.varenr && 'Varenr. ' + esc(d.varenr), d.ean && 'Strekkode ' + esc(d.ean)].filter(Boolean).join(' · ')} ${d.manuell ? '<span class="tag ny">Ikkje i varelista – lagt inn manuelt</span>' : (CAT.items[d.key] && CAT.items[d.key].kjelde ? '<span class="tag ok">I varelista</span>' : '<span class="tag ok">Frå kassa</span>')}</div>${strekkodeKnapp(d)}`
       : `<div class="tag ny">${d.id ? 'Ikkje i varelista (manuell vare)' : 'Ny vare – ikkje i varelista'}</div>
          <label>Varenamn<input data-f="namn" type="text" value="${esc(d.namn)}" placeholder="t.d. Skrue 4x40 forsinka" autocomplete="off"></label>
          <label>Strekkode (om vara har det)<span class="search" style="margin-top:4px"><input data-f="ean" id="f-ean" type="text" inputmode="numeric" value="${esc(d.ean)}" autocomplete="off" placeholder="Ingen strekkode"><button type="button" class="btn" data-act="f-scan-ean" aria-label="Skann strekkoden">📷 Skann</button></span></label>
          ${d.id ? '' : '<div class="tiny muted" style="margin-top:4px">Vara vert lagra i varelista, så ho vert funnen neste gong nokon skannar eller søkjer på namnet.</div>'}`}
     ${dup.length ? `<div class="banner ${dupAnnan ? 'warn' : 'info'} small" style="margin:8px 0 0">⚠ <b>Alt talt:</b> ${dup.map(l => `<b>${l.sek}</b> ${qty(parseNum(l.antal))} ${esc(einT(l.eining))} (${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)})`).join(' · ')}.<br>${dupAnnan ? 'Pass på at du ikkje tel dei same varene to gonger.' : 'Ny mengd vert lagra som eiga linje.'}</div>` : ''}
-    ${formEnkel(d) ? `<div class="f-meta"><span>${esc(einT(d.eining || 'stk'))}</span><span>${esc(d.mva)} % mva</span></div>` : `<div class="${VIS_PRIS ? 'row2' : ''}">
-      ${VIS_PRIS ? `<label>Innkjøpspris eks. mva (kr)${d.fromCat ? '' : ' – kan stå tom'}<input data-f="innpris" id="f-pris" type="text" inputmode="decimal" value="${esc(fmtIn(d.innpris))}" autocomplete="off" placeholder="${d.fromCat ? 'Manglar' : 'Veit ikkje'}"></label>` : ''}
-      <label>Eining<select data-f="eining">${EININGAR.map(e => `<option value="${e}" ${e === d.eining ? 'selected' : ''}>${einT(e)}</option>`).join('')}</select></label>
-    </div>
-    <div class="lbl">Mva-sats${d.mva == null || d.mva === '' ? ' <span style="color:var(--err);font-weight:600">– vel for denne vara (15 % mat og drikke, 25 % anna)</span>' : ''}</div>
-    <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>`}
+    ${d.fromCat && !formEnkel(d) ? '' : detaljar}
     <div class="lbl">Teljemåte</div>
     <div class="seg"><button type="button" data-act="f-modus" data-v="stk" class="${d.modus === 'stk' ? 'on' : ''}">Tel</button><button type="button" data-act="f-modus" data-v="vekt" class="${d.modus === 'vekt' ? 'on' : ''}">Vekt → tal (skruar o.l.)</button>${tbMalKnapp(d)}</div>
     ${d.modus === 'mal' && tbMalType(d.eining) ? tbMalHTML(d) : d.modus === 'stk' || d.modus === 'mal' ? `<div class="antal-row"><button type="button" class="btn" data-act="f-minus">−</button><input id="f-antal" data-f="antal" type="text" inputmode="decimal" value="${esc(fmtIn(d.antal))}" placeholder="0" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-act="f-plus">+</button></div>`
@@ -2534,6 +2558,7 @@ function formHTML(d){
           <div class="row2"><label>Totalvekt (${u})<input data-f="v.total" id="f-total" type="text" inputmode="decimal" value="${esc(fmtIn(d.vekt.total))}" enterkeyhint="done"></label><label>Tara – boks/pose (${u})<input data-f="v.tara" type="text" inputmode="decimal" value="${esc(fmtIn(d.vekt.tara))}" placeholder="0"></label></div>
           <div class="seg small" style="margin-top:10px;max-width:220px"><button type="button" data-act="f-vunit" data-v="g" class="${u === 'g' ? 'on' : ''}">gram</button><button type="button" data-act="f-vunit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button></div>
           <div id="f-vcalc" style="margin-top:10px"></div></div>`}
+    ${d.fromCat && !formEnkel(d) ? detaljar : ''}
     <label class="ukur-val"><input type="checkbox" data-f="ukurant" ${d.ukurant ? 'checked' : ''}><span><b>Ukurant</b><small>Skadd, gammal eller vanskeleg å selje</small></span></label>
     <details class="merk" ${d.merknad ? 'open' : ''}><summary>${d.merknad ? 'Merknad' : '+ Legg til merknad'}</summary><input data-f="merknad" type="text" value="${esc(d.merknad)}" autocomplete="off" placeholder="Valfritt"></details>
     ${d.id ? `<label>Seksjon – vel ein annan for å flytte linja<select data-f="flyttSek">${allSek().map(s => `<option value="${s.id}" ${s.id === (d.flyttSek || d.sek) ? 'selected' : ''}>${s.id} ${esc(s.namn)}</option>`).join('')}</select></label>` : ''}
@@ -2600,8 +2625,8 @@ function renderSugg(q){
   const box = $('#forslag'); if (!box) return;
   q = (q || '').trim();
   if (q.length < 2){ box.innerHTML = ''; return; }
-  const hits = searchCat(q, 8);
-  box.innerHTML = hits.map(it => `<button class="sugg" data-act="velg-vare" data-k="${esc(it.k)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || [])[0] || '')}</span></span><span class="pr">${!VIS_PRIS ? esc(einT(it.eining || 'stk')) : parseNum(it.innpris) > 0 ? kr(it.innpris) : '–'}</span></button>`).join('')
+  const hits = searchCat(q, 8), talt = taltInfo();
+  box.innerHTML = hits.map(it => { const t = talt.get(it.k); return `<button class="sugg" data-act="velg-vare" data-k="${esc(it.k)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || [])[0] || '')}${VIS_PRIS ? ' · ' + esc(einT(it.eining || 'stk')) : ''}</span>${t ? (t.her ? `<br><span class="sugg-talt">✓ Talt her: ${qty(t.her)} ${esc(einT(it.eining || 'stk'))}</span>` : `<br><span class="sugg-talt annan">Talt i ${esc([...t.andre].join(', '))}</span>`) : ''}</span><span class="pr">${!VIS_PRIS ? esc(einT(it.eining || 'stk')) : parseNum(it.innpris) > 0 ? kr(it.innpris) : '–'}</span></button>`; }).join('')
     + `<button class="sugg new" data-act="ny-vare"><span><b>+ Ny vare:</b> «${esc(q)}»</span><span class="pr">Manuelt</span></button>`;
 }
 function saveDraft(){
