@@ -2437,7 +2437,7 @@ function viewKart(){
   } else {
     if (!ghOn() && (STANDALONE || IOS)) h += `<div class="banner warn">Denne eininga er <b>ikkje kopla til deling</b> – teljinga vert berre lagra her.${STANDALONE ? ' Appen på heimeskjermen har eige lager, skilt frå nettlesaren, og må koplast til for seg.' : ''} Skann kople-koden (frå «Kople til telefon» på ei anna eining eller kople-plakaten), eller lim inn tilgangsnøkkelen under <a href="#oppsett">Oppsett</a>.${KOPLE_KNAPPAR}</div>`;
     else if (!ghOn() && !lsGet(LS.hints, {}).lokal) h += `<div class="banner info">Teljinga vert lagra <b>berre på denne eininga</b>. Skal fleire telje samstundes på kvar sin telefon, slå på deling under <a href="#oppsett">Oppsett</a>. <button class="btn ghost small" data-act="hint-off" data-k="lokal" style="min-height:30px;padding:2px 8px">Skjul</button></div>`;
-    if (!IDX.list.length) h += `<div class="banner warn">Varelista frå kassa er ikkje lasta inn enno, så prisane kjem ikkje automatisk. Last ho inn under <a href="#varer">Varer</a>. Du kan likevel telje med manuell pris.</div>`;
+    if (!IDX.list.length) h += `<div class="banner warn">Varelista er ikkje lasta inn enno, så prisane kjem ikkje automatisk. Last ho inn under <a href="#varer">Varer</a>. Du kan likevel telje med manuell pris.</div>`;
   }
   const sist = lsGet(LS_SIST_SEK, ''), sistS = sist && sekById(sist);
   if (sistS && !locked() && !(T.status[sist] && T.status[sist].ferdig)) h += `<button class="btn primary big wide fortset" data-act="sek" data-id="${esc(sist)}">▶ Fortset i <b>${esc(sist)}</b> ${esc(sistS.namn)}</button>`;
@@ -2541,7 +2541,7 @@ function formHTML(d){
     <div class="chips">${MVA_SATSAR.map(m => `<button type="button" class="chip ${d.mva != null && d.mva !== '' && +d.mva === m ? 'on' : ''}" data-act="f-mva" data-v="${m}">${m} %</button>`).join('')}</div>`}`;
   return `<div class="form" id="vareform">
     ${d.id ? `<div class="tag warn" style="margin-bottom:6px">Endrar linje – talt av ${esc(d.tellar || '')} ${esc(fmtDT(d.tid))}</div>` : ''}
-    ${d.fromCat ? `<div class="vare-namn">${esc(d.namn)}</div><div class="vare-meta">${[d.varenr && 'Varenr. ' + esc(d.varenr), d.ean && 'Strekkode ' + esc(d.ean)].filter(Boolean).join(' · ')} ${d.manuell ? '<span class="tag ny">Ikkje i varelista – lagt inn manuelt</span>' : (CAT.items[d.key] && CAT.items[d.key].kjelde ? '<span class="tag ok">I varelista</span>' : '<span class="tag ok">Frå kassa</span>')}</div>${strekkodeKnapp(d)}`
+    ${d.fromCat ? `<div class="vare-namn">${esc(d.namn)}</div><div class="vare-meta">${[d.varenr && 'Varenr. ' + esc(d.varenr), d.ean && 'Strekkode ' + esc(d.ean)].filter(Boolean).join(' · ')} ${d.manuell ? '<span class="tag ny">Ikkje i varelista – lagt inn manuelt</span>' : `<span class="tag ok">${esc((CAT.items[d.key] && CAT.items[d.key].kjelde) || 'Prisfil')}</span>`}</div>${strekkodeKnapp(d)}`
       : `<div class="tag ny">${d.id ? 'Ikkje i varelista (manuell vare)' : 'Ny vare – ikkje i varelista'}</div>
          <label>Varenamn<input data-f="namn" type="text" value="${esc(d.namn)}" placeholder="t.d. Skrue 4x40 forsinka" autocomplete="off"></label>
          <label>Strekkode (om vara har det)<span class="search" style="margin-top:4px"><input data-f="ean" id="f-ean" type="text" inputmode="numeric" value="${esc(d.ean)}" autocomplete="off" placeholder="Ingen strekkode"><button type="button" class="btn" data-act="f-scan-ean" aria-label="Skann strekkoden">📷 Skann</button></span></label>
@@ -3060,13 +3060,13 @@ function catStatsHTML(){
     <div class="small muted">${CAT.meta.importert ? `Sist importert ${esc(fmtDT(CAT.meta.importert))} frå «${esc(CAT.meta.kjelde)}» (${CAT.meta.tal} varer).` : 'Ingen vareliste importert enno.'} ${n - pris ? `${n - pris} varer manglar pris.` : ''}</div>`;
 }
 function viewVarer(){
-  return `<h1>Varelista frå kassa</h1>
+  return `<h1>Varelista</h1>
   <div id="cat-stats">${catStatsHTML()}</div>
   <div class="card" style="margin-top:12px"><h2>Tungesvik Bygg-varelista</h2><p class="small muted" style="margin-top:0">Last inn varelistefila (tungesvik-varelista.json). Alle varer kan skannast på alle tellestader, og kostprisen blir brukt i rapporten. Fila blir verande på denne eininga og i det private data-repoet om deling er på.</p>
     <button class="btn primary big wide" data-act="tb-velg">📂 Last inn varelistefil (.json)</button></div>
   ${tbGrunnlagHTML()}
   <div class="card"><h2>Importer vareliste</h2>
-    <p class="small muted" style="margin-top:0">Eksporter varene frå kassasystemet (t.d. PCKasse) (varenummer, varenamn, strekkode, utsalspris inkl. mva og mva/hovudgruppe) til Excel eller CSV, og vel fila her. Appen finn kolonnane sjølv, og du kan rette dei før import. Prisane vert så henta automatisk når ein skannar.</p>
+    <p class="small muted" style="margin-top:0">Vel ei prisfil i Excel eller CSV med varenummer, varenamn, strekkode og innkjøpspris (gjerne utsalspris og mva òg). Appen finn kolonnane sjølv, og du kan rette dei før import. Prisane vert så henta automatisk når ein skannar.</p>
     <button class="btn primary big wide" data-act="imp-velg">📥 Vel fil (Excel eller CSV)</button></div>
   <div class="card"><h2>Søk og rediger</h2>
     <div class="search"><input id="cat-q" type="text" placeholder="Namn, varenr. eller strekkode" autocomplete="off"><button class="btn" data-act="cat-ny">+ Ny</button></div>
@@ -3534,7 +3534,7 @@ function hjSeksjon(id){
 'hj-kva':`<h2>Kva appen gjer</h2>
 <p>Varetelling er ein app for varetelling i butikkar og bedrifter. Først teiknar de butikken eller bedrifta i planverktøyet, så tel de vare for vare på telefonen, og appen reknar ut verdien og lagar rapporten til revisor og rekneskap. Dato, klokkeslett og namnet på den som tel kjem på kvar linje av seg sjølv.</p>
 <div class="tablewrap"><table class="t"><thead><tr><th>Versjon</th><th>For kven</th><th>Kva ein kan gjere</th></tr></thead><tbody>
-<tr><td><b>Administrator</b><br><span class="tiny muted">…/varetelling/</span></td><td>Den som styrer teljinga</td><td>Alt: plan, teljing, varelista frå kassa, tellelister, rapport, Excel, analyse og oppsett</td></tr>
+<tr><td><b>Administrator</b><br><span class="tiny muted">…/varetelling/</span></td><td>Den som styrer teljinga</td><td>Alt: plan, teljing, varelista, tellelister, rapport, Excel, analyse og oppsett</td></tr>
 <tr><td><b>Tilsette</b><br><span class="tiny muted">…/varetelling/tilsett/</span></td><td>Dei som tel</td><td>Kart, teljing og nye varer. Ingen kronebeløp, rapportar eller oppsett</td></tr></tbody></table></div>
 <h3>Dette trengst</h3><ul>
 <li><b>Telefon eller PC</b> med Chrome eller Safari. Ikkje bruk privat modus, for då kan nettlesaren slette tala.</li>
@@ -3573,8 +3573,8 @@ function hjSeksjon(id){
 <li>Følg <b>Slik set du opp deling</b> under <b>Oppsett → Deling mellom telefonar</b>: lag eit privat repo og ein tilgangsnøkkel på github.com.</li>
 <li>Fyll inn eigar, repo og nøkkel, og trykk <b>Lagre og test</b>. Merket øvst skal no vise <b>✓ Alt delt</b>.</li>
 <li>Planen, varelista og teljinga blir no delte med alle telefonane som er kopla til.</li></ol>
-<h3>3. Last inn varelista frå kassa</h3><ol>
-<li>Eksporter varene frå kassasystemet til Excel eller CSV med varenummer, varenamn, strekkode, utsalspris inkl. mva og mva-sats eller hovudgruppe. Ta gjerne med innkjøpspris.</li>
+<h3>3. Last inn varelista</h3><ol>
+<li>Bruk ei prisfil i Excel eller CSV med varenummer, varenamn, strekkode og innkjøpspris, gjerne med utsalspris og mva-sats òg.</li>
 <li>Gå til <b>Varer → 📥 Vel fil (Excel eller CSV)</b>.</li>
 <li>Sjekk at kolonnane er rett kopla, og sjå over førehandsvisinga.</li>
 <li>Vel <b>Oppdater og legg til</b> for vanleg oppdatering. <b>Erstatt lista</b> fjernar varer som ikkje er i fila, men beheld varer som er lagde inn for hand.</li>
@@ -3609,7 +3609,7 @@ function hjSeksjon(id){
 <li><b>Kamera:</b> trykk «📷 Skann strekkode» og hald strekkoden i ramma, 15–25 cm unna. «Lys» slår på lommelykta (der telefonen støttar det). Les han ikkje, trykk «Byt kamera». «Skriv inn» lukkar kameraet så du kan skrive koden.</li>
 <li><b>Handskannar:</b> skann rett inn i søkefeltet.</li>
 <li><b>Søk:</b> skriv namn${STAFF ? '' : ' eller varenummer'}, og vel vara i lista.</li></ul>
-<p>Finst vara i varelista, kjem namn${STAFF ? '' : ', pris'} og mva-sats fram av seg sjølv, merkt «Frå kassa».</p>
+<p>Finst vara i varelista, kjem namn${STAFF ? '' : ', pris'} og mva-sats fram av seg sjølv, merkt med kva prisfil vara kjem frå.</p>
 <h3>Hurtigteljing</h3><p>Trykk <b>⚡ Hurtigteljing</b> i seksjonen. Kameraet står på heile tida, så du slepp å trykkje «Skann» for kvar vare. Vel korleis skanningane skal teljast:</p><ul>
 <li><b>Skriv tal:</b> skann vara, skriv kor mange på talknappane og trykk <b>✓ Lagre</b>. Kameraet er klart for neste vare med ein gong.</li>
 <li><b>+1 per skanning:</b> skann kvar eining for seg. Kvar skanning legg 1 til på same linje, så sju skanningar av same vare blir 7 stk. Passar når det står få av kvar vare. Valet gjeld òg for handskannar og «📷 Skann éin».</li></ul>
@@ -4098,7 +4098,7 @@ function romNyModal(){
     <label>Namn på rommet<input id="rn-namn" type="text" placeholder="T.d. Lager 2 – kjellaren" autocomplete="off"></label>
     <div class="row2"><label>Tal på reolar<input id="rn-n" type="text" inputmode="numeric" value="1"></label><label>Mva-sats${mvaSel('rn-mva', null)}</label></div>
     <label>Plassering på kartet<select id="rn-kart">${ROM_KART_POS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-    <p class="tiny muted">«Blanda» passar for lager med både mat og andre varer: då vel den som tel mva-sats for kvar vare som ikkje er i varelista. Varer frå kassa har alltid rett sats.</p>
+    <p class="tiny muted">«Blanda» passar for lager med både mat og andre varer: då vel den som tel mva-sats for kvar vare som ikkje er i varelista. Varer frå varelista har alltid rett sats.</p>
     <p class="tiny muted">Rommet får kode <b>${kode}</b>, og reolane blir ${kode}01, ${kode}02 … Du kan gje reolane eigne namn etterpå.</p>
     <div class="btnrow"><button class="btn" data-act="modal-close">Avbryt</button><button class="btn primary" data-act="rom-ny-ok">Legg til rom</button></div>`);
   setTimeout(() => { const e = $('#rn-namn'); if (e) e.focus(); }, 50);
