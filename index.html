@@ -528,6 +528,35 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
   .sek-v, .kart-v{position:sticky;top:70px;max-height:calc(100vh - 86px);overflow:auto;padding-bottom:8px;scrollbar-width:thin}
   .kart-h .grp-h:first-child{margin-top:0}
 }
+/* ---------- kamera: knappar øvst, større på nettbrett, delt skjerm i hurtigteljing ---------- */
+#scanner .frame,#scanner .top{pointer-events:none}
+#scanner .frame{top:30%}
+#scanner .ctl{position:absolute;top:calc(env(safe-area-inset-top) + 52px);left:0;right:0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 10px;z-index:2}
+#scanner .sbtn{min-height:50px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:rgba(0,0,0,.55);color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:manipulation}
+#scanner .sbtn.on{background:#FFD60A;color:#1C1C1E;border-color:#FFD60A}
+#scanner .sbtn:active{transform:scale(.96)}
+#scanner .bot .btn{min-height:54px;font-size:17px}
+#scanner .bot .btn:not(.primary){background:rgba(255,255,255,.92);color:#1C1C1E;border-color:transparent}
+#scanner.hurtig .frame{top:calc(env(safe-area-inset-top) + 112px);height:17%}
+#scanner .fokus{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;border:2px solid #FFD60A;border-radius:50%;pointer-events:none;animation:tbfok .9s ease-out forwards;z-index:3}
+@keyframes tbfok{from{transform:scale(1.5);opacity:1}to{transform:scale(1);opacity:0}}
+@media (min-width:700px) and (orientation:portrait){
+  #scanner .sbtn{min-height:58px;font-size:18px;padding:0 24px}
+  #scanner.hurtig .frame{top:calc(env(safe-area-inset-top) + 130px);height:22%}
+  #scanner.hurtig .hp-kort{max-width:620px}
+  #scanner.hurtig .hp-pad button{min-height:62px;font-size:26px}
+}
+/* liggande nettbrett: kameraet til venstre, teljepanelet til høgre – panelet dekkjer aldri strekkoden */
+@media (min-width:900px) and (orientation:landscape){
+  #scanner .sbtn{min-height:58px;font-size:18px;padding:0 24px}
+  #scanner.hurtig video{width:calc(100% - 440px)}
+  #scanner.hurtig .frame{left:4%;right:auto;width:calc((100% - 440px) * .92);top:30%;height:36%}
+  #scanner.hurtig .top,#scanner.hurtig .ctl,#scanner.hurtig .bot{right:440px}
+  #scanner.hurtig #hurtig-panel,#scanner.hurtig.vare #hurtig-panel{left:auto;right:0;top:0;bottom:0;width:440px;padding:calc(env(safe-area-inset-top) + 14px) 14px 14px;overflow:auto;background:#F2F2F7}
+  #scanner.hurtig .hp-kort{max-width:none;box-shadow:none;background:#fff}
+  #scanner.hurtig.vare .bot{display:flex}
+  #scanner.hurtig .hp-pad button{min-height:64px;font-size:26px}
+}
 </style>
 </head>
 <body>
@@ -556,8 +585,9 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
   <video id="scan-video" playsinline muted autoplay></video>
   <div class="frame"></div>
   <div class="top"><div id="scan-msg">Rett kameraet mot strekkoden</div><div id="scan-info"></div></div>
+  <div class="ctl"><button type="button" class="sbtn" id="scan-torch" data-act="scan-torch" hidden>🔦 Lys</button><button type="button" class="sbtn" id="scan-cam" data-act="scan-cam" hidden>🔄 Byt kamera</button><button type="button" class="sbtn" id="scan-zoom" data-act="scan-zoom" hidden>🔍 1×</button></div>
   <div id="hurtig-panel"></div>
-  <div class="bot"><button class="btn" id="scan-torch" data-act="scan-torch">Lys</button><button class="btn" id="scan-cam" data-act="scan-cam">Byt kamera</button><button class="btn" data-act="scan-manual">Skriv inn</button><button class="btn primary" data-act="scan-close">Lukk</button></div>
+  <div class="bot"><button class="btn" data-act="scan-manual">Skriv inn</button><button class="btn primary" data-act="scan-close">Lukk</button></div>
 </div>
 <div id="print-root"></div>
 <input type="file" id="tb-fil" accept=".json,application/json" hidden>
@@ -1556,7 +1586,7 @@ function barcodeSVG(code, {h=12, mw=0.3, text=true, fs=2.6}={}){
 const SCAN_FORMATS = ['ean_13','ean_8','code_128','upc_a','upc_e','code_39','itf','qr_code'];
 const BD_URLS = ['https://cdn.jsdelivr.net/npm/barcode-detector@3.2.4/dist/iife/ponyfill.js','https://unpkg.com/barcode-detector@3.2.4/dist/iife/ponyfill.js'];
 const WASM_URLS = ['https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/reader/zxing_reader.wasm','https://unpkg.com/zxing-wasm@3.1.7/dist/reader/zxing_reader.wasm'];
-const LS_CAM = 'tb-kamera';
+const LS_CAM = 'tb-kamera', LS_CAM_OK = 'tb-kamera-ok', LS_ZOOM = 'tb-zoom';
 const Scanner = {
   active:false, stream:null, timer:null, hintTimer:null, cb:null, torchOn:false, manual:null,
   det:null, engine:'', detP:null, cams:[], canvas:null, busy:false, seq:0,
@@ -1607,7 +1637,8 @@ const Scanner = {
   preload(){ try{ this.getDetector().catch(() => {}); }catch(e){} },
   async open(cb, manualSel, hurtig){
     this.cb = cb; this.manual = manualSel || null; this.hurtig = !!hurtig; this.active = true; const my = ++this.seq;
-    $('#scanner').hidden = false; $('#scan-cam').hidden = true; $('#scan-torch').hidden = true;
+    $('#scanner').hidden = false; $('#scan-cam').hidden = true; $('#scan-torch').hidden = true; $('#scan-zoom').hidden = true;
+    this.autoN = 0; this.manuellKam = false; this.byter = false;
     this.setTop('Startar kameraet …'); this.setInfo('');
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       this.close(); return this.fail('Kameraet er ikkje tilgjengeleg her. Appen må opnast via https-adressa (GitHub Pages), ikkje som fil.');
@@ -1648,7 +1679,7 @@ const Scanner = {
     let cap = {};
     try{ cap = tr.getCapabilities ? tr.getCapabilities() : {}; }catch(e){}
     try{ if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
-    $('#scan-torch').hidden = !cap.torch; this.torchOn = false;
+    $('#scan-torch').hidden = !cap.torch; this.torchOn = false; this.lysTekst();
     try{
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
       const back = devs.filter(d => /back|rear|environment|bak/i.test(d.label));
@@ -1662,13 +1693,23 @@ const Scanner = {
       if (main && main.deviceId && main.deviceId !== cur){ lsSet(LS_CAM, main.deviceId); return this.startCam(main.deviceId); }
     }
     const s = tr.getSettings ? tr.getSettings() : {};
-    this.curCam = cur;
+    this.curCam = cur; this.kamStart = Date.now();
+    /* zoom: 1× / 2× / 3× der kameraet kan – gjer det lettare å lese strekkodar med eit stort nettbrett */
+    this.zoomNivaa = [];
+    if (cap.zoom && cap.zoom.max >= 1.5){ const mn = Math.max(1, cap.zoom.min || 1); this.zoomNivaa = [...new Set([mn, 2, 3])].filter(z => z >= mn && z <= cap.zoom.max); }
+    $('#scan-zoom').hidden = this.zoomNivaa.length < 2;
+    const zs = parseNum(lsGet(LS_ZOOM, 1)); this.zoom = this.zoomNivaa.includes(zs) ? zs : (this.zoomNivaa[0] || 1);
+    if (this.zoomNivaa.length > 1 && this.zoom !== (s.zoom || 1)){ try{ await tr.applyConstraints({advanced:[{zoom:this.zoom}]}); }catch(e){} }
+    this.zoomTekst();
     this.camInfo = (s.width && s.height ? s.width + '×' + s.height : '') + (tr.label ? ' · ' + tr.label : '');
   },
-  async nextCam(){
+  async nextCam(auto){
     if (this.cams.length < 2) return;
-    const i = this.cams.findIndex(d => d.deviceId === this.curCam);
-    const nx = this.cams[(i + 1) % this.cams.length];
+    if (!auto) this.manuellKam = true;
+    const bak = auto ? this.cams.filter(d => !/front|user|framside/i.test(d.label)) : this.cams;
+    const liste = bak.length > 1 ? bak : this.cams;
+    const i = liste.findIndex(d => d.deviceId === this.curCam);
+    const nx = liste[(i + 1) % liste.length];
     lsSet(LS_CAM, nx.deviceId);
     this.setTop('Byter kamera …');
     try{ await this.startCam(nx.deviceId); this.setTop('Rett kameraet mot strekkoden'); }
@@ -1692,6 +1733,7 @@ const Scanner = {
           }
           const r = await this.det.detect(src);
           const hits = (r || []).map(x => x && x.rawValue ? String(x.rawValue).trim() : '').filter(Boolean);
+          if (hits.length) this.treff(); else this.autoKam();
           if (this.hurtig){ if (this.active && my === this.seq) Hurtig.frame(hits); }
           else if (hits.length && this.active && my === this.seq){ this.busy = false; return this.found(hits[0]); }
         }catch(e){}
@@ -1720,9 +1762,49 @@ const Scanner = {
     try{ const s = $('#scan-video').srcObject; const tr = s && s.getVideoTracks()[0]; if (!tr) return;
       const cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (!cap.torch){ toast('Lyset kan ikkje styrast på denne eininga'); return; }
       this.torchOn = !this.torchOn; await tr.applyConstraints({advanced:[{torch:this.torchOn}]});
-    }catch(e){ toast('Lyset kan ikkje styrast på denne eininga'); }
+    }catch(e){ this.torchOn = false; toast('Lyset kan ikkje styrast på denne eininga'); }
+    this.lysTekst();
+  },
+  lysTekst(){ const b = $('#scan-torch'); if (b){ b.classList.toggle('on', !!this.torchOn); b.textContent = this.torchOn ? '🔦 Lys på' : '🔦 Lys'; } },
+  zoomTekst(){ const b = $('#scan-zoom'); if (b){ b.textContent = '🔍 ' + String(this.zoom || 1).replace('.', ',') + '×'; b.classList.toggle('on', (this.zoom || 1) > 1); } },
+  async zoomNeste(){
+    const tr = this.stream && this.stream.getVideoTracks()[0]; if (!tr || (this.zoomNivaa || []).length < 2) return;
+    const i = this.zoomNivaa.indexOf(this.zoom); const z = this.zoomNivaa[(i + 1) % this.zoomNivaa.length];
+    try{ await tr.applyConstraints({advanced:[{zoom:z}]}); this.zoom = z; lsSet(LS_ZOOM, z); }catch(e){ toast('Zoom fungerer ikkje på dette kameraet'); }
+    this.zoomTekst();
+  },
+  /* kameraet som les ein strekkode, blir hugsa på eininga */
+  treff(){
+    this.sistTreff = Date.now();
+    if (this.curCam && !this.byter && lsGet(LS_CAM_OK, '') !== this.curCam){ lsSet(LS_CAM_OK, this.curCam); lsSet(LS_CAM, this.curCam); }
+  },
+  /* har eininga fleire kamera bak og ingen av dei har lese noko enno: prøv neste kamera etter 6 sekund utan treff */
+  autoKam(){
+    if (this.byter || this.manuellKam || this.cams.length < 2 || lsGet(LS_CAM_OK, '')) return;
+    if (this.hurtig && (Hurtig.pause || Hurtig.item)) return;
+    const now = Date.now();
+    if (now - (this.kamStart || now) < 6000 || now - (this.sistTreff || 0) < 6000) return;
+    this.byter = true; this.autoN = (this.autoN || 0) + 1;
+    this.setTop('Prøver eit anna kamera …');
+    this.nextCam(true).finally(() => { this.byter = false; });
+  },
+  /* trykk på biletet: fokuser der */
+  async fokus(ev){
+    const tr = this.stream && this.stream.getVideoTracks()[0]; if (!tr) return;
+    const sc = $('#scanner'), rc = ev.currentTarget.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (ev.clientX - rc.left) / rc.width)), y = Math.min(1, Math.max(0, (ev.clientY - rc.top) / rc.height));
+    const ring = document.createElement('div'); ring.className = 'fokus'; ring.style.left = ev.clientX + 'px'; ring.style.top = ev.clientY + 'px'; sc.appendChild(ring); setTimeout(() => ring.remove(), 950);
+    let cap = {}; try{ cap = tr.getCapabilities ? tr.getCapabilities() : {}; }catch(e){}
+    const fm = cap.focusMode || [];
+    try{
+      const adv = {}; if (fm.includes('single-shot')) adv.focusMode = 'single-shot';
+      if (cap.pointsOfInterest || 'pointsOfInterest' in (tr.getSettings ? tr.getSettings() : {})) adv.pointsOfInterest = [{x, y}];
+      if (Object.keys(adv).length) await tr.applyConstraints({advanced:[adv]});
+      if (adv.focusMode && fm.includes('continuous')) setTimeout(() => { tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(() => {}); }, 1500);
+    }catch(e){}
   }
 };
+{ const v = document.getElementById('scan-video'); if (v) v.addEventListener('click', e => Scanner.fokus(e)); }
 
 /* ------------------------------ HURTIGTELJING ------------------------------
    Kameraet står på. «Skriv tal»: skann → tal på talknappane → Lagre → neste vare.
@@ -2628,7 +2710,7 @@ async function buildRapport(opt = {}){
       <tr><td>Avslutta</td><td>${locked() ? esc(fmtDT(T.avslutta.tid)) + ' av ' + esc(T.avslutta.av) : '<b style="color:#B3261E">Ikkje avslutta (utkast)</b>'}</td></tr>
       <tr><td>Kontroll av dobbelttelling</td><td>${D.length ? `${D.length} varer er talde meir enn éin gong · ${D.length - dOpenN} kontrollerte${dOpenN ? ` · <b style="color:#B3261E">${dOpenN} ikkje kontrollerte</b>` : ''}` : 'Ingen varer er talde meir enn éin gong'}</td></tr>
       ${t.utanPris ? `<tr><td>Linjer utan innkjøpspris</td><td><b style="color:#B3261E">${t.utanPris} ${t.utanPris === 1 ? 'linje er verdsett' : 'linjer er verdsette'} til 0 kr</b><span class="dtag utanpris">MANGLAR INNKJØPSPRIS</span></td></tr>` : ''}
-      ${t.ukurN ? `<tr><td>Ukurante varer</td><td>${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'} merka ukurant, kostverdi ${kr(t.ukurKost)} kr<span class="dtag ukur">UKURANT</span></td></tr>` : ''}
+      ${t.ukurN ? `<tr><td>Ukurante varer</td><td>${t.ukurN} ${t.ukurN === 1 ? 'linje' : 'linjer'} merka ukurant, kostverdi ${kr(t.ukurKost)} kr – sjå eiga liste<span class="dtag ukur">UKURANT</span></td></tr>` : ''}
       ${t.nyN ? `<tr><td>Ikkje i varelista</td><td>${t.nyN} ${t.nyN === 1 ? 'linje' : 'linjer'} lagt inn manuelt under teljinga<span class="dtag ny">IKKJE I VARELISTA</span></td></tr>` : ''}
       <tr><td>Kontrollsum</td><td style="font-family:monospace">${sum}</td></tr>
     </tbody></table>
@@ -2654,31 +2736,49 @@ async function buildRapport(opt = {}){
       <div>Dagleg leiar / styreleiar (namn og signatur)</div>
       <div>Stad og dato</div>
     </div></div>
-    <div class="foot">Laga i Varetelling v${APP_VER} ${esc(fmtDT(nowISO()))}. Vedlegg: samandrag per telleliste og ${S.sek.length - S.tomme.length} tellelister med varelinjer.</div>
+    <div class="foot">Laga i Varetelling v${APP_VER} ${esc(fmtDT(nowISO()))}. Vedlegg: samandrag per telleliste og ${S.sek.length - S.tomme.length} tellelister med varelinjer${t.ukurN ? ', og liste over ukurante varer' : ''}.</div>
   </section>`;
   let p2 = `<section class="page">${wm}${tbLogoImg('rlogo')}<div class="firm">${firmaLine}</div><h1 style="font-size:14pt">Samandrag per telleliste</h1><div class="sub">${esc(M.namn)} · varebeholdning per ${esc(fmtDato(M.perDato))}</div>
     <table style="margin-top:3mm"><thead><tr><th>Liste</th><th>Seksjon / plassering</th><th class="n">Linjer</th><th class="n">Inkl. mva</th><th class="n">Eks. mva</th><th class="n">Kostverdi</th><th>Talt av</th><th>Ferdig</th></tr></thead><tbody>
     ${S.sek.map(s => { const p = S.perSek[s.id], st = T.status[s.id]; return `<tr><td><b>${s.id}</b></td><td>${esc(s.namn)} <span class="meth">· ${esc(s.stad || '')}</span></td><td class="n">${p.n}</td><td class="n">${kr(p.inkl)}</td><td class="n">${kr(p.eks)}</td><td class="n">${kr(p.kost)}</td><td class="meth">${Object.keys(p.tellarar).map(n => esc(n.split(' ')[0])).join(', ') || '–'}</td><td class="meth">${st && st.ferdig ? esc(fmtDato(st.tid)) + ' ' + esc(fmtKl(st.tid)) + ' ' + esc((st.av || '').split(' ')[0]) : (p.n ? '<b>Ikkje merka ferdig</b>' : 'Ingen varer')}</td></tr>`; }).join('')}
     <tr class="sum"><td></td><td>Sum</td><td class="n">${t.n}</td><td class="n">${kr(t.inkl)}</td><td class="n">${kr(t.eks)}</td><td class="n">${kr(t.kost)}</td><td></td><td></td></tr>
+    ${t.ukurN ? `<tr class="ukur"><td></td><td>Herav ukurante varer (eiga liste)</td><td class="n">${t.ukurN}</td><td></td><td></td><td class="n">${kr(t.ukurKost)}</td><td></td><td></td></tr>` : ''}
     </tbody></table></section>`;
   let lists = '';
   S.sek.forEach(s => {
     const rows = S.rows.filter(r => r.l.sek === s.id); if (!rows.length) return;
     const p = S.perSek[s.id], st = T.status[s.id];
-    const per = {}; rows.forEach(({l, c}) => { per[l.mva] = per[l.mva] || {inkl:0, eks:0, kost:0}; per[l.mva].inkl += c.inkl; per[l.mva].eks += c.eks; per[l.mva].kost += c.kost; });
     lists += `<section class="page">${wm}
       <div class="lh"><div><div class="firm">Telleliste · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum">${s.id}</div><div style="font-size:12pt;font-weight:700">${esc(s.namn)}</div><div class="sub">${esc(omrNamn(s.omr) || '')} · ${esc(s.stad || '')}</div></div></div>
       <div class="sub" style="margin:2mm 0">Talt av: ${Object.keys(p.tellarar).map(n => esc(n) + ' (' + p.tellarar[n] + ')').join(', ')} · ${st && st.ferdig ? 'Ferdig ' + esc(fmtDT(st.tid)) + ' (' + esc(st.av) + ')' : 'Ikkje merka ferdig'}</div>
-      <table><thead><tr><th class="c">Nr</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Pris inkl. mva</th><th class="c">Mva</th><th class="n">Sum inkl. mva</th><th>Talt av / tid</th></tr></thead><tbody>
-      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${parseNum(l.pris) > 0 ? kr(l.pris) : '–'}</td><td class="c">${esc(l.mva)} %</td><td class="n">${kr(c.inkl)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
-      ${Object.keys(per).sort((a,b) => b - a).map(k => `<tr class="sub"><td></td><td colspan="6">Sum ${k} % mva (eks. mva ${kr(per[k].eks)} · kost ${kr(per[k].kost)})</td><td class="n">${kr(per[k].inkl)}</td><td></td></tr>`).join('')}
-      <tr class="sum"><td></td><td colspan="6">Sum ${s.id} – ${rows.length} linjer (eks. mva ${kr(p.eks)} · kostverdi ${kr(p.kost)})</td><td class="n">${kr(p.inkl)}</td><td></td></tr>
+      <table><thead><tr><th class="c">Nr</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt av / tid</th></tr></thead><tbody>
+      ${rows.map(({l, c}, i) => `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="meth">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ' – e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
+      <tr class="sum"><td></td><td colspan="5">Sum ${s.id} – ${rows.length} linjer${rows.some(r => r.l.ukurant) ? ` <span class="meth">(herav ukurant ${kr(rows.filter(r => r.l.ukurant).reduce((a, r) => a + r.c.kost, 0))} – sjå eiga liste)</span>` : ''}</td><td class="n">${kr(p.kost)}</td><td></td></tr>
       </tbody></table>
       <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Signatur tellar</div><div>Kontrollert av</div><div>Dato</div></div>
     </section>`;
   });
-  if (opt.berreLister) return docStyleTag() + (lists || `<section class="page"><h1 style="font-size:14pt">Ingen tellelister med varer enno</h1><div class="sub">Tellelistene kjem med her når det er talt varer i seksjonane.</div></section>`);
-  return docStyleTag() + p1 + p2 + lists;
+  const ukListe = ukurantListeHTML(S, wm);
+  if (opt.berreLister) return docStyleTag() + ((lists + ukListe) || `<section class="page"><h1 style="font-size:14pt">Ingen tellelister med varer enno</h1><div class="sub">Tellelistene kjem med her når det er talt varer i seksjonane.</div></section>`);
+  return docStyleTag() + p1 + p2 + lists + ukListe;
+}
+/* Ukurante varer på eiga liste (varene står òg på tellelista der dei vart talde) */
+function ukurantRader(S){
+  const ord = {}; S.sek.forEach((s, i) => ord[s.id] = i);
+  return S.rows.filter(r => r.l.ukurant).sort((a, b) => (ord[a.l.sek] ?? 999) - (ord[b.l.sek] ?? 999) || String(a.l.tid).localeCompare(String(b.l.tid)));
+}
+function ukurantListeHTML(S, wm){
+  const uk = ukurantRader(S); if (!uk.length) return '';
+  const M = T.meta, t = S.tot, sum = round2(uk.reduce((a, r) => a + r.c.kost, 0));
+  return `<section class="page">${wm}
+    <div class="lh"><div><div class="firm">Liste over ukurante varer · ${esc(M.namn)} · per ${esc(fmtDato(M.perDato))}</div><div class="lnum" style="color:#7B3FA0">Ukurante varer</div><div class="sub">Varer merka ukurant under teljinga – grunnlag for nedskriving. Varene står òg på tellelista der dei vart talde, og er med i kostverdien der.</div></div></div>
+    <table style="margin-top:3mm"><thead><tr><th class="c">Nr</th><th>Liste</th><th>Varenr. / EAN</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt av / tid</th></tr></thead><tbody>
+    ${uk.map(({l, c}, i) => `<tr class="ukur${utanPrisL(l) ? ' utanpris' : ''}"><td class="c">${i + 1}</td><td><b>${esc(l.sek)}</b></td><td>${esc(l.varenr || '')}${l.varenr && l.ean ? '<br>' : ''}<span class="meth">${esc(l.ean || '')}</span></td><td>${esc(l.namn)}${utanPrisL(l) ? '<span class="dtag utanpris">MANGLAR INNKJØPSPRIS</span>' : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="meth" style="white-space:nowrap">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`).join('')}
+    <tr class="sum"><td></td><td colspan="6">Sum ukurante varer – ${uk.length} ${uk.length === 1 ? 'linje' : 'linjer'}</td><td class="n">${kr(sum)}</td><td></td></tr>
+    <tr class="sub"><td></td><td colspan="6">Nedskriving for ukurans${M.ukuransTekst ? ' – ' + esc(M.ukuransTekst) : ''} (sett under Oppsett)</td><td class="n">${t.ukurans ? '− ' + kr(t.ukurans) : kr(0)}</td><td></td></tr>
+    </tbody></table>
+    <div class="sig" style="grid-template-columns:1fr 1fr 1fr"><div>Vurdert av</div><div>Godkjent av</div><div>Dato</div></div>
+  </section>`;
 }
 async function rapportPrint(opt = {}){
   showPreview(opt.berreLister ? `Tellelister ${T.meta.namn}` : `${T.meta.namn} – ${T.meta.firma || 'rapport'}`, `<section class="page">${opt.berreLister ? 'Lagar tellelistene…' : 'Lagar rapport…'}</section>`);
@@ -2787,6 +2887,16 @@ async function exportExcel(){
   xlFeit(ws3, 0, a3[0].length); xlFeit(ws2, 0, a2[0].length);
   { let i = 0; S.sek.forEach(s => S.rows.filter(r => r.l.sek === s.id).forEach(({l}) => { i++; const f = utanPrisL(l) ? XL_FARGE.utanpris : l.ukurant ? XL_FARGE.ukur : ikkjeIVarelista(l) ? XL_FARGE.ny : null; if (f) xlFyll(ws3, i, a3[0].length, f); })); }
   XLSX.utils.book_append_sheet(wb, ws3, 'Alle varelinjer');
+  { const uk = ukurantRader(S), sumU = round2(uk.reduce((a, r) => a + r.c.kost, 0));
+    const a5 = [['Liste', 'Seksjon', 'Varenr', 'EAN', 'Varetekst', 'Mengd', 'Eining', 'Innkjøpspris', 'Kostverdi', 'Merknad', 'Talt av', 'Tidspunkt']];
+    uk.forEach(({l, c}) => a5.push([l.sek, (sekById(l.sek) || {}).namn || '', l.varenr || '', l.ean || '', l.namn, parseNum(l.antal), einT(l.eining), c.inn || '', c.kost, l.merknad || '', l.tellar || '', fmtDT(l.tid)]));
+    if (uk.length) a5.push([], ['', '', '', '', 'Sum ukurante varer (' + uk.length + (uk.length === 1 ? ' linje)' : ' linjer)'), '', '', '', sumU], ['', '', '', '', 'Nedskriving for ukurans' + (M.ukuransTekst ? ' – ' + M.ukuransTekst : ''), '', '', '', -t.ukurans]);
+    else a5.push(['', '', '', '', 'Ingen varer er merka ukurant.']);
+    const ws5 = XLSX.utils.aoa_to_sheet(a5); ws5['!cols'] = [{wch:6},{wch:24},{wch:10},{wch:15},{wch:38},{wch:9},{wch:7},{wch:12},{wch:13},{wch:30},{wch:22},{wch:18}]; money(ws5, [7,8], 1);
+    xlFeit(ws5, 0, a5[0].length); uk.forEach((r, i) => xlFyll(ws5, i + 1, a5[0].length, XL_FARGE.ukur));
+    if (uk.length){ xlFeit(ws5, a5.length - 2, 9); xlFeit(ws5, a5.length - 1, 9); }
+    if (uk.length) ws5['!autofilter'] = {ref:'A1:L' + (uk.length + 1)};
+    XLSX.utils.book_append_sheet(wb, ws5, 'Ukurante varer'); }
   const agg = new Map();
   S.rows.forEach(({l, c}) => { const k = (l.key || l.varenr || l.ean || l.namn) + '|' + l.pris + '|' + c.inn + '|' + l.mva + '|' + l.eining; const a = agg.get(k) || {varenr:l.varenr, ean:l.ean, namn:l.namn, eining:l.eining, pris:l.pris, inn:c.inn, mva:l.mva, antal:0, inkl:0, eks:0, kost:0, sek:new Set()}; a.antal += parseNum(l.antal); a.inkl += c.inkl; a.eks += c.eks; a.kost += c.kost; a.sek.add(l.sek); agg.set(k, a); });
   const a4 = [['Varenr', 'EAN', 'Varetekst', 'Mengd', 'Eining', 'Pris inkl. mva', 'Mva %', 'Sum inkl. mva', 'Sum eks. mva', 'Innkjøpspris', 'Kostverdi', 'Lister']];
@@ -4404,6 +4514,7 @@ const ACT = {
   'hurtig-tellar':() => { Scanner.close(); velTellar(() => Hurtig.start()); },
   'scan-torch':() => Scanner.torch(),
   'scan-cam':() => Scanner.nextCam(),
+  'scan-zoom':() => Scanner.zoomNeste(),
   'scan-manual':() => Scanner.skrivInn(),
   'kode-ok':() => handleCode($('#kode').value),
   'kk-vel':el => kopleKode(el.dataset.kode, el.dataset.k),
