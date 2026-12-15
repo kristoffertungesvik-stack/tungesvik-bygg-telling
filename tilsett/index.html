@@ -539,6 +539,8 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 #scanner .bot .btn:not(.primary){background:rgba(255,255,255,.92);color:#1C1C1E;border-color:transparent}
 #scanner.hurtig .frame{top:calc(env(safe-area-inset-top) + 112px);height:17%}
 #scanner .fokus{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;border:2px solid #FFD60A;border-radius:50%;pointer-events:none;animation:tbfok .9s ease-out forwards;z-index:3}
+#scanner .frame.ok{animation:tbok .5s ease-out}
+@keyframes tbok{0%{border-color:#34C759;box-shadow:0 0 0 2000px rgba(0,0,0,.35),inset 0 0 0 2000px rgba(52,199,89,.35)}100%{border-color:rgba(255,255,255,.9);box-shadow:0 0 0 2000px rgba(0,0,0,.35),inset 0 0 0 2000px rgba(52,199,89,0)}}
 @keyframes tbfok{from{transform:scale(1.5);opacity:1}to{transform:scale(1);opacity:0}}
 @media (min-width:700px) and (orientation:portrait){
   #scanner .sbtn{min-height:58px;font-size:18px;padding:0 24px}
@@ -1586,7 +1588,7 @@ function barcodeSVG(code, {h=12, mw=0.3, text=true, fs=2.6}={}){
 const SCAN_FORMATS = ['ean_13','ean_8','code_128','upc_a','upc_e','code_39','itf','qr_code'];
 const BD_URLS = ['https://cdn.jsdelivr.net/npm/barcode-detector@3.2.4/dist/iife/ponyfill.js','https://unpkg.com/barcode-detector@3.2.4/dist/iife/ponyfill.js'];
 const WASM_URLS = ['https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/reader/zxing_reader.wasm','https://unpkg.com/zxing-wasm@3.1.7/dist/reader/zxing_reader.wasm'];
-const LS_CAM = 'tb-kamera', LS_CAM_OK = 'tb-kamera-ok', LS_ZOOM = 'tb-zoom';
+const LS_CAM = 'tb-kamera', LS_CAM_OK = 'tb-kamera-ok', LS_ZOOM = 'tb-zoom', LS_LYS = 'tb-lys';
 const Scanner = {
   active:false, stream:null, timer:null, hintTimer:null, cb:null, torchOn:false, manual:null,
   det:null, engine:'', detP:null, cams:[], canvas:null, busy:false, seq:0,
@@ -1647,7 +1649,7 @@ const Scanner = {
       const [det] = await Promise.all([this.getDetector(), this.startCam()]);
       if (!this.active || my !== this.seq) return;
       this.setTop('Rett kameraet mot strekkoden');
-      this.loop(my);
+      this.loop(my); this.vakenPaa();
       clearTimeout(this.hintTimer);
       this.hintTimer = setTimeout(() => { if (this.active && my === this.seq) this.setTop('Les han ikkje? Hald telefonen 15–25 cm unna, ha godt lys' + (this.cams.length > 1 ? ', eller trykk «Byt kamera»' : '') + '.'); }, 9000);
     }catch(e){
@@ -1679,7 +1681,10 @@ const Scanner = {
     let cap = {};
     try{ cap = tr.getCapabilities ? tr.getCapabilities() : {}; }catch(e){}
     try{ if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
-    $('#scan-torch').hidden = !cap.torch; this.torchOn = false; this.lysTekst();
+    try{ const adv = {}; if ((cap.exposureMode || []).includes('continuous')) adv.exposureMode = 'continuous'; if ((cap.whiteBalanceMode || []).includes('continuous')) adv.whiteBalanceMode = 'continuous'; if (Object.keys(adv).length) await tr.applyConstraints({advanced:[adv]}); }catch(e){}
+    $('#scan-torch').hidden = !cap.torch; this.torchOn = false;
+    if (cap.torch && lsGet(LS_LYS, false)){ try{ await tr.applyConstraints({advanced:[{torch:true}]}); this.torchOn = true; }catch(e){} }
+    this.lysTekst();
     try{
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
       const back = devs.filter(d => /back|rear|environment|bak/i.test(d.label));
@@ -1731,7 +1736,7 @@ const Scanner = {
             c.getContext('2d', {willReadFrequently:true}).drawImage(video, 0, 0, c.width, c.height);
             src = c;
           }
-          const r = await this.det.detect(src);
+          const r = this.nearastMidten(await this.det.detect(src), src, video);
           const hits = (r || []).map(x => x && x.rawValue ? String(x.rawValue).trim() : '').filter(Boolean);
           if (hits.length) this.treff(); else this.autoKam();
           if (this.hurtig){ if (this.active && my === this.seq) Hurtig.frame(hits); }
@@ -1751,7 +1756,7 @@ const Scanner = {
     this.active = false; this.seq++; clearTimeout(this.timer); clearTimeout(this.hintTimer); this.busy = false;
     if (this.hurtig){ this.hurtig = false; Hurtig.stopp(); }
     this.stopStream();
-    $('#scanner').hidden = true; this.torchOn = false;
+    $('#scanner').hidden = true; this.torchOn = false; this.vakenAv();
   },
   skrivInn(){
     const sel = this.manual; this.close();
@@ -1761,10 +1766,24 @@ const Scanner = {
   async torch(){
     try{ const s = $('#scan-video').srcObject; const tr = s && s.getVideoTracks()[0]; if (!tr) return;
       const cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (!cap.torch){ toast('Lyset kan ikkje styrast på denne eininga'); return; }
-      this.torchOn = !this.torchOn; await tr.applyConstraints({advanced:[{torch:this.torchOn}]});
+      this.torchOn = !this.torchOn; await tr.applyConstraints({advanced:[{torch:this.torchOn}]}); lsSet(LS_LYS, this.torchOn);
     }catch(e){ this.torchOn = false; toast('Lyset kan ikkje styrast på denne eininga'); }
     this.lysTekst();
   },
+  nearastMidten(list, src, video){
+    if (!list || list.length < 2) return list || [];
+    try{
+      const vw = video.videoWidth, vh = video.videoHeight, vr = video.getBoundingClientRect(), fr = $('#scanner .frame').getBoundingClientRect();
+      const sk = Math.max(vr.width / vw, vr.height / vh), ox = vr.left + (vr.width - vw * sk) / 2, oy = vr.top + (vr.height - vh * sk) / 2;
+      const k = src === video ? 1 : src.width / vw;
+      const cx = ((fr.left + fr.width / 2) - ox) / sk * k, cy = ((fr.top + fr.height / 2) - oy) / sk * k;
+      const d = x => { const b = x && x.boundingBox; return b && b.width ? Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy) : 1e9; };
+      return [...list].sort((a, b) => d(a) - d(b));
+    }catch(e){ return list; }
+  },
+  async vakenPaa(){ try{ if ('wakeLock' in navigator && !this.wl && document.visibilityState === 'visible'){ this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } }catch(e){ this.wl = null; } },
+  vakenAv(){ try{ if (this.wl) this.wl.release(); }catch(e){} this.wl = null; },
+  blink(){ const f = $('#scanner .frame'); if (!f) return; f.classList.remove('ok'); void f.offsetWidth; f.classList.add('ok'); },
   lysTekst(){ const b = $('#scan-torch'); if (b){ b.classList.toggle('on', !!this.torchOn); b.textContent = this.torchOn ? '🔦 Lys på' : '🔦 Lys'; } },
   zoomTekst(){ const b = $('#scan-zoom'); if (b){ b.textContent = '🔍 ' + String(this.zoom || 1).replace('.', ',') + '×'; b.classList.toggle('on', (this.zoom || 1) > 1); } },
   async zoomNeste(){
@@ -1805,6 +1824,7 @@ const Scanner = {
   }
 };
 { const v = document.getElementById('scan-video'); if (v) v.addEventListener('click', e => Scanner.fokus(e)); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Scanner.active) Scanner.vakenPaa(); });
 
 /* ------------------------------ HURTIGTELJING ------------------------------
    Kameraet står på. «Skriv tal»: skann → tal på talknappane → Lagre → neste vare.
@@ -1857,7 +1877,7 @@ const Hurtig = {
     }
     if (this.pause || !codes.length) return;
     this.vent = codes[0]; this.ventT = now;
-    beep(); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){}
+    beep(); Scanner.blink(); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){}
     this.kode(codes[0]);
   },
   kode(raw){
