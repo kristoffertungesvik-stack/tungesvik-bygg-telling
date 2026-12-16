@@ -132,6 +132,7 @@ svg.map{display:block;width:100%;height:auto;max-width:640px;margin:0 auto;user-
 .sekrow .nm{flex:1;min-width:0}
 .sekrow .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sekrow .nm span{font-size:12.5px;color:var(--muted)}
+.sekrow .nm .andre{display:block;color:#0060CC;font-weight:600;font-size:12.5px;margin-top:1px}
 .sekrow .rt{text-align:right;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .grp-h{font-size:12.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
 .sek-head{display:flex;gap:12px;align-items:flex-start}
@@ -1123,6 +1124,11 @@ function storageFail(e){
 }
 function storeFailHTML(){ return STORE.fail ? `<div class="banner err" id="store-fail"><b>Lagringa på eininga feila:</b> ${esc(STORE.fail)}<br>Ikkje lukk appen. Last ned sikkerheitskopi under Oppsett, eller sjå at delinga står «✓ Alt delt».</div>` : ''; }
 let BC = null; const TAB = uid();
+/* Opne appen utan nett: tenestearbeidaren (sw.js) ligg i rota av appen */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+  const rot = new URL(location.pathname.includes('/tilsett/') ? '../' : './', location.href);
+  window.addEventListener('load', () => navigator.serviceWorker.register(new URL('sw.js', rot).href, {scope:rot.pathname}).catch(e => console.warn('sw', e)));
+}
 try{ BC = new BroadcastChannel('tb-telling'); BC.onmessage = async ev => {
   if (!T || !ev.data || ev.data.t !== T.id || ev.data.from === TAB) return;
   try{ const t2 = await STORE.loadTelling(T.id); T = {...mergeTelling(T, t2)}; saveLocal(false); refreshLive(); }catch(e){}
@@ -1505,6 +1511,15 @@ function scheduleSync(){
   const wait = Math.max(1000, SYNC.lastPush + PUSH_GAP - Date.now(), SYNC.pauseUntil - Date.now());
   SYNC.timer = setTimeout(() => { SYNC.timer = null; syncNow(); }, wait);
 }
+/* Teljedata og prisar skal aldri til eit offentleg repo (t.d. app-repoet): sjekka éin gong per økt og repo */
+const REPO_SJEKK = {key:'', privat:null};
+async function repoPrivat(){
+  const c = ghCfg(), key = c.owner + '/' + c.repo;
+  if (REPO_SJEKK.key === key && REPO_SJEKK.privat !== null) return REPO_SJEKK.privat;
+  const r = await ghFetch(ghBase()); if (!r.ok) throw await ghErr(r);
+  const j = await r.json(); REPO_SJEKK.key = key; REPO_SJEKK.privat = j.private !== false;
+  return REPO_SJEKK.privat;
+}
 async function syncNow(force=false){
   if (!ghOn() || !T){ updateSyncUI(); return; }
   if (SYNC.busy){ SYNC.again = true; return; }
@@ -1512,6 +1527,7 @@ async function syncNow(force=false){
   SYNC.busy = true; updateSyncUI();
   const id = T.id;
   try{
+    if (!(await repoPrivat())) throw new Error(`Deling er stoppa: repoet ${ghCfg().owner}/${ghCfg().repo} er offentleg, og der skal ikkje tal og prisar liggje. Kople eininga til det private data-repoet under Oppsett → Deling (eller skann QR-koden frå administrator). Alt er trygt lagra på eininga.`);
     await pull(force);
     if (T.id !== id) throw new Error('Teljinga vart bytt undervegs');
     const due = force || Date.now() - SYNC.lastPush >= PUSH_GAP - 300;
@@ -1634,7 +1650,7 @@ function updateSyncUI(){
   if (!ghOn()){ b.className = 'av'; b.textContent = '● Lokalt'; return; }
   if (SYNC.busy){ b.className = 'busy'; b.textContent = n ? `↻ Delar ${n}` : '↻ Synkar'; return; }
   if (SYNC.pauseUntil > Date.now()){ b.className = 'feil'; b.textContent = `⏸ ${n} ventar`; return; }
-  if (SYNC.status === 'feil'){ b.className = 'feil'; b.textContent = n ? `⚠ ${n} ikkje delt` : '⚠ Ikkje kontakt'; return; }
+  if (SYNC.status === 'feil'){ b.className = 'feil'; b.textContent = /^Deling er stoppa/.test(SYNC.err || '') ? '⚠ Offentleg repo – ikkje delt' : (n ? `⚠ ${n} ikkje delt` : '⚠ Ikkje kontakt'); return; }
   if (n || DIRTY.size){ b.className = 'busy'; b.textContent = n ? `⏳ ${n} ventar` : '⏳ Ventar'; return; }
   b.className = 'ok'; b.textContent = '✓ Alt delt ' + (SYNC.last ? fmtKl(SYNC.last) : '');
 }
@@ -2082,6 +2098,9 @@ const Hurtig = {
     const antal = parseNum(this.antal);
     if (!(antal > 0)) return this.msg('Skriv kor mange', 'err');
     if (this.mva == null) return this.msg('Vel mva-sats først', 'err');
+    const lmL = d.lengd > 0 && tbMalType(d.eining) === 'lm', q = lmL ? antal * d.lengd : antal;
+    if (this._stortOk !== q && stortTal(q, d.eining, d.key && CAT.items[d.key] ? CAT.items[d.key].innpris : 0)){ this._stortOk = q; return this.msg(`Stor mengd: ${qty(q)} ${einT(d.eining)}. Trykk Lagre ein gong til om det stemmer.`, 'err'); }
+    this._stortOk = null;
     if (d.key) this.mvaMem[d.key] = this.mva;
     const l = this.nyLinje(d, antal, false);
     if (d.lengd > 0 && tbMalType(d.eining) === 'lm'){ l.modus = 'mal'; l.mal = {type:'lm', r:[{n:antal, l:round2(d.lengd)}], pk:null, laus:null, per:null}; if (d.lengdKjelde === 'snitt' || d.lengdKjelde === 'sist') l.mal.snitt = true; l.antal = round2(antal * d.lengd); saveLocal(); this.lagreSnitt(d); }
@@ -2533,13 +2552,14 @@ function viewKart(){
     <div class="legend"><span><i style="background:#fff;border-color:#C9C4B8"></i>Ikkje starta</span><span><i style="background:rgba(242,170,30,.35);border-color:#D98A00"></i>Påbyrja</span><span><i style="background:rgba(46,139,71,.35);border-color:#2E8B47"></i>Ferdig</span>
     <span style="margin-left:auto"><button class="btn ghost" data-act="map-zoom" style="min-height:30px;padding:2px 8px">${mapZoom ? '− Mindre kart' : '+ Større kart'}</button></span></div>`;
   h += '</div><div class="kart-h">';
+  const andre = andreAlle();
   omrOrder().forEach(o => {
     const ss = sek.filter(s => s.omr === o); if (!ss.length) return;
     h += `<div class="grp-h">${omrNamn(o)}</div><div class="seklist">`;
     ss.forEach(s => {
-      const x = st[s.id];
+      const x = st[s.id], an = !x.ferdig && andre[s.id];
       const pill = x.ferdig ? '<span class="tag st2">Ferdig</span>' : (x.n ? '<span class="tag st1">Påbyrja</span>' : '');
-      h += `<button class="sekrow st${x.state}" data-act="sek" data-id="${s.id}"><span class="code">${s.id}</span><span class="nm"><b>${esc(s.namn)}</b><span>${esc(s.stad || '')}</span></span><span class="rt">${pill}<br>${x.n ? x.n + ' linjer' + (STAFF ? '' : ' · ' + kr(x.kost)) : '<span class="muted">–</span>'}</span></button>`;
+      h += `<button class="sekrow st${x.state}" data-act="sek" data-id="${s.id}"><span class="code">${s.id}</span><span class="nm"><b>${esc(s.namn)}</b><span>${esc(s.stad || '')}</span>${an ? `<span class="andre">👤 ${an.map(a => esc(a.namn)).join(', ')} tel her · ${an[0].min < 1 ? 'no' : an[0].min + ' min'}</span>` : ''}</span><span class="rt">${pill}<br>${x.n ? x.n + ' linjer' + (STAFF ? '' : ' · ' + kr(x.kost)) : '<span class="muted">–</span>'}</span></button>`;
     });
     h += `</div>`;
   });
@@ -2559,6 +2579,8 @@ function viewSek(){
   const st = T.status[s.id]; const ferdig = !!(st && st.ferdig);
   let h = `<div class="sek-grid"><div class="sek-v"><div class="btnrow" style="margin:0 0 8px"><a class="btn ghost" href="#kart" style="flex:0 0 auto;padding-left:4px">← Kart</a></div>
   <div class="card"><div class="sek-head"><span class="code">${s.id}</span><div><h1 style="margin:0 0 2px;font-size:19px">${esc(s.namn)}</h1><div class="small muted">${esc(sekStad(s))}</div><div id="sek-status" style="margin-top:6px">${sekStatusHTML(s.id)}</div></div></div></div>`;
+  const an = !ferdig && !locked() && andreAlle()[s.id];
+  if (an) h += `<div class="banner info andre-her">👤 <b>${an.map(a => esc(a.namn)).join(' og ')}</b> har talt her ${minTekst(an[0].min)}. Avtal kven som tek kva, så de ikkje tel dei same varene to gonger.</div>`;
   if (locked()) h += `<div class="banner ok">Teljinga er avslutta – linjene er låste.</div>`;
   else if (ferdig) h += `<div class="banner ok">Seksjonen er merka ferdig. <button class="btn" data-act="sek-opne" style="min-height:36px;margin-left:6px">Opne att for å legge til</button></div>`;
   else {
@@ -2712,6 +2734,25 @@ function renderSugg(q){
   box.innerHTML = hits.map(it => { const t = talt.get(it.k); return `<button class="sugg" data-act="velg-vare" data-k="${esc(it.k)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || [])[0] || '')}${VIS_PRIS ? ' · ' + esc(einT(it.eining || 'stk')) : ''}</span>${t ? (t.her ? `<br><span class="sugg-talt">✓ Talt her: ${qty(t.her)} ${esc(einT(it.eining || 'stk'))}</span>` : `<br><span class="sugg-talt annan">Talt i ${esc([...t.andre].join(', '))}</span>`) : ''}</span><span class="pr">${!VIS_PRIS ? esc(einT(it.eining || 'stk')) : parseNum(it.innpris) > 0 ? kr(it.innpris) : '–'}</span></button>`; }).join('')
     + `<button class="sugg new" data-act="ny-vare"><span><b>+ Ny vare:</b> «${esc(q)}»</span><span class="pr">Manuelt</span></button>`;
 }
+/* Vaktar mot skrivefeil: uvanleg stor mengd eller verdi må stadfestast */
+const STOR_GRENSE = {m:3000, m2:2000, kg:2000, l:2000};
+function stortTal(antal, eining, innpris){
+  const g = STOR_GRENSE[eining] || 1000, ip = parseNum(innpris) > 0 ? parseNum(innpris) : 0;
+  return antal >= g || antal * ip >= 50000;
+}
+/* Andre som har talt i seksjonane dei siste 20 minutta (for å unngå at to tel det same) */
+function andreAlle(min = 20){
+  const eg = curTellar(), grense = Date.now() - min * 60000, m = {};
+  for (const l of Object.values(T.linjer)){
+    if (l.deleted || !l.sek || !l.tellar || l.tellar === eg) continue;
+    const t = Date.parse(l.tid || l.updatedAt || ''); if (!(t > grense)) continue;
+    const s = m[l.sek] || (m[l.sek] = {}); if (!s[l.tellar] || s[l.tellar] < t) s[l.tellar] = t;
+  }
+  const ut = {};
+  for (const sek in m) ut[sek] = Object.entries(m[sek]).sort((a, b) => b[1] - a[1]).map(([n, t]) => ({namn:n.split(' ')[0], min:Math.max(0, Math.round((Date.now() - t) / 60000))}));
+  return ut;
+}
+const minTekst = m => m < 1 ? 'akkurat no' : `for ${m} min sidan`;
 function saveDraft(){
   const d = draft; if (!d) return;
   if (locked()) return toast('Teljinga er avslutta', 'err');
@@ -2728,6 +2769,11 @@ function saveDraft(){
   if (pris !== null && (isNaN(pris) || pris < 0)) { toast('Ugyldig pris', 'err'); const e = $('#f-pris'); if (e) e.focus(); return; }
   const innRaw = String(d.innpris ?? '').trim(), innpris = innRaw === '' ? null : parseNum(innRaw);
   if (innpris !== null && (isNaN(innpris) || innpris < 0)) { toast('Ugyldig innkjøpspris', 'err'); const e = $('#f-pris'); if (e) e.focus(); return; }
+  const ipV = d.key && CAT.items[d.key] && parseNum(CAT.items[d.key].innpris) > 0 ? parseNum(CAT.items[d.key].innpris) : (innpris > 0 ? innpris : 0);
+  const uendra = d.id && T.linjer[d.id] && parseNum(T.linjer[d.id].antal) === antal;
+  if (d._stortOk !== antal && !uendra && stortTal(antal, d.eining, ipV)){
+    return confirmBox('Stor mengd – stemmer det?', `<b>${qty(antal)} ${esc(einT(d.eining))}</b> ${esc(namn)}${VIS_PRIS && ipV ? ` = <b>${kr(antal * ipV)} kr</b>` : ''}.<br>Sjekk at det ikkje er skrive eitt siffer for mykje.`, 'Ja, lagre', () => { d._stortOk = antal; saveDraft(); });
+  }
   const now = nowISO();
   const ean = String(d.ean || '').replace(/\s+/g, '');
   let key = d.key;
@@ -2758,7 +2804,10 @@ function saveDraft(){
   const fw = $('#formwrap'); if (fw) fw.innerHTML = '';
   $('#sek-live').innerHTML = sekLiveHTML(d.sek); $('#sek-status').innerHTML = sekStatusHTML(d.sek);
   if (nySek !== d.sek) toast(`Flytta til ${nySek}: ${qty(antal)} ${einT(l.eining)} ${namn}`, 'ok', {label:'Opne ' + nySek, fn:() => go('sek-' + nySek)});
-  else toast(`${old ? 'Endra' : 'Lagra'}: ${qty(antal)} ${einT(l.eining)} ${namn}${pris === null && VIS_PRIS ? ' (utan pris)' : ''}`, 'ok');
+  else toast(`${old ? 'Endra' : 'Lagra'}: ${qty(antal)} ${einT(l.eining)} ${namn}${!(ipV > 0) && VIS_PRIS ? ' (utan innkjøpspris)' : ''}`, 'ok', {label:'Angre', fn:() => {
+    T.linjer[l.id] = old ? {...old, updatedAt:nowISO()} : {...l, deleted:true, updatedAt:nowISO()};
+    saveLocal(); render(); toast(old ? 'Endringa er angra' : 'Linja er fjerna');
+  }});
   const k = $('#kode'); if (k){ k.value = ''; k.focus({preventScroll:true}); }
   $('#addcard') && $('#addcard').scrollIntoView({behavior:'smooth', block:'start'});
 }

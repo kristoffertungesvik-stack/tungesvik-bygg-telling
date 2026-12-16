@@ -879,6 +879,7 @@ twoStep(document.getElementById('b-hent'),'⟳ Hent frå varetellinga',()=>tbHen
 /* Opna direkte (ikkje frå appen) og planverktøyet her er tomt: bruk planen frå varetellinga */
 if(!/[?&]fra=varetelling/.test(location.search)&&!S.objekt.length) tbHentFraApp(true);
 })();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))){ const rot = new URL('../', location.href); window.addEventListener('load', () => navigator.serviceWorker.register(new URL('sw.js', rot).href, {scope:rot.pathname}).catch(() => null)); }
 </script>
 </body>
 </html>
