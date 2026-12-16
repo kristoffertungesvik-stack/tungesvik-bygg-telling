@@ -1971,9 +1971,8 @@ function hurtigReol(code){
 }
 const Hurtig = {
   on:false, item:null, antal:'', mva:null, vent:'', ventT:0, pause:false, sist:null, melding:'', meldingT:null, mvaMem:{}, felt:'antal', lengdTxt:'',
-  /* lengd per bord for lm-varer: etiketten, fast lengd i namnet, snittet du brukte sist for vara, eller sist brukte snitt */
+  /* lengd per bord for lm-varer: fast lengd i namnet, snittet du brukte sist for vara, eller sist brukte snitt */
   startLengd(d){
-    if (d.lengd > 0) return {l:d.lengd, k:'etikett'};
     const n = tbLengdFraNamn(d.namn); if (n) return {l:n, k:'namn'};
     const m = lsGet(LS_SNITT, {}) || {};
     if (d.key && m[d.key] > 0) return {l:m[d.key], k:'snitt'};
@@ -2025,7 +2024,7 @@ const Hurtig = {
   kode(raw){
     let code = String(raw || '').trim(); if (!code) return;
     if (erPallekode(code)) return this.msg('Pallekode (SSCC) – skann koden på sjølve vara', 'err');
-    const g1 = gs1(code); let lengd = null; if (g1){ code = g1.gtin; lengd = g1.lengd; }
+    const g1 = gs1(code), lengd = null; if (g1) code = g1.gtin;   /* lengda på etiketten blir ikkje brukt – ein tel med snittlengd */
     const id = hurtigReol(code);
     if (id){
       const s = sekById(id); if (!s) return this.msg('Ukjend reol-kode: ' + code, 'err');
@@ -2395,7 +2394,8 @@ function tbLengdFraNamn(namn){
 }
 function tbMalStart(d){
   const it = d.key && CAT.items[d.key], std = (it && it.malStd) || {};
-  const l = std.l || tbLengdFraNamn(d.namn);
+  const sn = lsGet(LS_SNITT, {}) || {};
+  const l = tbLengdFraNamn(d.namn) || (d.key && sn[d.key] > 0 ? sn[d.key] : null) || std.l || (sn._sist > 0 ? sn._sist : null);
   return {r:[{n:'', l:l == null ? '' : fmtIn(l)}], pk:'', laus:'', per:std.per ? fmtIn(std.per) : ''};
 }
 function tbMal(d){ if (!d.mal) d.mal = tbMalStart(d); return d.mal; }
@@ -2442,6 +2442,7 @@ function tbMalSet(f, v){
 function tbMalLagre(d){
   const m = tbMal(d), t = tbMalType(d.eining), N = v => { const x = parseNum(v); return isNaN(x) ? null : x; };
   const ut = {type:t, r:m.r.map(r => ({n:N(r.n), l:N(r.l)})).filter(r => r.n || r.l), pk:N(m.pk), laus:N(m.laus), per:N(m.per)};
+  if (t === 'lm' && ut.r.length === 1 && ut.r[0].l > 0 && ut.r[0].l !== tbLengdFraNamn(d.namn)){ const sn = lsGet(LS_SNITT, {}) || {}; if (d.key) sn[d.key] = round2(ut.r[0].l); sn._sist = round2(ut.r[0].l); lsSet(LS_SNITT, sn); }
   if (d.fromCat && d.key && CAT.items[d.key]){
     const it = CAT.items[d.key], std = {l:t === 'lm' && ut.r.length === 1 ? ut.r[0].l : (it.malStd && it.malStd.l) || null, per:ut.per || (it.malStd && it.malStd.per) || null};
     if (stable(it.malStd || {}) !== stable(std)){ it.malStd = std; it.updatedAt = nowISO(); saveCat(false); }
@@ -2583,7 +2584,6 @@ function newDraft(sekId, src){
     Object.assign(d, {key:it.k, fromCat:true, manuell:!!it.manuell, namn:it.namn, ean:(it.ean || [])[0] || '', varenr:it.varenr || '', pris:it.pris ?? '', innpris:it.innpris ?? '', mva:it.mva ?? d.mva, eining:it.eining || 'stk'});
     if (src.code && (it.ean || []).includes(src.code)) d.ean = src.code;
     if (d.eining === 'm') d.modus = 'mal';
-    if (src.lengd > 0){ d.lengd = src.lengd; if (tbMalType(d.eining) === 'lm'){ d.modus = 'mal'; d.mal = {r:[{n:'', l:fmtIn(src.lengd)}], pk:'', laus:'', per:''}; } }
     if (it.prove && parseNum(it.prove.proveVekt) > 0){ d.modus = 'vekt'; d.vekt = {proveAntal:it.prove.proveAntal, proveVekt:it.prove.proveVekt, total:'', tara:'', unit:it.prove.unit || 'g'}; }
   } else if (src && src.text){
     const t = src.text.trim();
@@ -2671,7 +2671,7 @@ function afterSek(){
 function handleCode(raw){
   let code = String(raw || '').trim(); if (!code) return;
   if (erPallekode(code)){ toast('Dette er ein pallekode (SSCC) – skann koden på sjølve vara', 'err'); const k0 = $('#kode'); if (k0) k0.value = ''; return true; }
-  const g1 = gs1(code); let lengd = null; if (g1){ code = g1.gtin; lengd = g1.lengd; }
+  const g1 = gs1(code), lengd = null; if (g1) code = g1.gtin;   /* lengda på etiketten blir ikkje brukt – ein tel med snittlengd */
   if (/#kople=/.test(code) || /^https?:\/\/\S+\/tilsett\/?$/.test(code)){ koplFraKode(code); return true; }
   const m = /^TB-([A-Z0-9-]+)$/i.exec(code) || (/[A-Z]/i.test(code) && code.length <= 14 && sekById(code.toUpperCase()) ? [0, code] : null);
   if (m){ const id = m[1].toUpperCase(); if (sekById(id)){ toast('Opnar ' + id + ' ' + sekById(id).namn); go('sek-' + id); return true; } }
