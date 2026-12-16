@@ -1269,6 +1269,12 @@ function innprisL(l){
   if (ci > 0) return ci;
   const li = parseNum(l.innpris); return li > 0 ? li : NaN;
 }
+/* logg prisendring på vara (vist i aktivitetsloggen i dashbordet) */
+function prisLogg(it, ny){
+  if (!it) return; const fra = it.innpris == null || it.innpris === '' ? null : parseNum(it.innpris);
+  if (fra === ny) return;
+  it.prisHist = [...(it.prisHist || []), {tid:nowISO(), av:curTellar() || 'Administrator', fra, til:ny}].slice(-10);
+}
 function vektAntal(v){
   if (!v) return null;
   const pa = parseNum(v.proveAntal), pv = parseNum(v.proveVekt), t = parseNum(v.total), ta = parseNum(v.tara) || 0;
@@ -2570,7 +2576,7 @@ function viewKart(){
 function sekStatusHTML(id){
   const st = T.status[id], ls = activeLines(id); let kost = 0; ls.forEach(l => kost += lineCalc(l).kost);
   const ferdig = st && st.ferdig;
-  return `${ferdig ? `<span class="tag st2">Ferdig ${esc(fmtDT(st.tid))} · ${esc(st.av)}</span>` : (ls.length ? '<span class="tag st1">Påbyrja</span>' : '<span class="tag">Ikkje starta</span>')}
+  return `${ferdig ? `<span class="tag st2">Ferdig ${esc(fmtDT(st.tid))} · ${esc(st.av)}</span>` : (ls.length ? '<span class="tag st1">Påbyrja</span>' : '<span class="tag">Ikkje starta</span>')}${ferdig && st.godkjent ? ` <span class="tag ok">✓ Godkjent av ${esc(st.godkjentAv || '')}</span>` : ''}
     <span class="small muted"> ${ls.length} linjer${VIS_PRIS ? ` · <b style="color:var(--txt)">${kr(kost)} kr</b> kostverdi` : ''}</span>${ghOn() && ls.some(l => PEND.has(l.id)) ? ` <span class="tag warn">${ls.filter(l => PEND.has(l.id)).length} ventar på deling</span>` : ''}`;
 }
 function viewSek(){
@@ -2582,7 +2588,8 @@ function viewSek(){
   const an = !ferdig && !locked() && andreAlle()[s.id];
   if (an) h += `<div class="banner info andre-her">👤 <b>${an.map(a => esc(a.namn)).join(' og ')}</b> har talt her ${minTekst(an[0].min)}. Avtal kven som tek kva, så de ikkje tel dei same varene to gonger.</div>`;
   if (locked()) h += `<div class="banner ok">Teljinga er avslutta – linjene er låste.</div>`;
-  else if (ferdig) h += `<div class="banner ok">Seksjonen er merka ferdig. <button class="btn" data-act="sek-opne" style="min-height:36px;margin-left:6px">Opne att for å legge til</button></div>`;
+  else if (ferdig && st.godkjent && STAFF) h += `<div class="banner ok">Seksjonen er godkjend av ${esc(st.godkjentAv || 'administrator')}. Berre administrator kan opne han att.</div>`;
+  else if (ferdig) h += `<div class="banner ok">Seksjonen er merka ferdig${st.godkjent ? ' og godkjend' : ''}. <button class="btn" data-act="sek-opne" style="min-height:36px;margin-left:6px">Opne att for å legge til</button></div>`;
   else {
     h += `<div class="card" id="addcard"><h2>Legg til vare</h2>
       <div class="btnrow" style="margin:0"><button class="btn ochre big" data-act="hurtig" style="flex:3">⚡ Hurtigteljing</button><button class="btn big" data-act="scan-vare" style="flex:2">📷 Skann éin</button></div>
@@ -2785,7 +2792,7 @@ function saveDraft(){
     key = it.k; saveCat(false);
   }
   /* administrator rettar innkjøpsprisen i skjemaet: lagre han i varelista, så han gjeld alle linjer med vara */
-  if (VIS_PRIS && d.fromCat && key && CAT.items[key] && innpris > 0 && round2(innpris) !== parseNum(CAT.items[key].innpris)){ CAT.items[key].innpris = round2(innpris); CAT.items[key].updatedAt = now; saveCat(true); }
+  if (VIS_PRIS && d.fromCat && key && CAT.items[key] && innpris > 0 && round2(innpris) !== parseNum(CAT.items[key].innpris)){ prisLogg(CAT.items[key], round2(innpris)); CAT.items[key].innpris = round2(innpris); CAT.items[key].updatedAt = now; saveCat(true); }
   if (d.fromCat && key && CAT.items[key] && d.modus === 'vekt'){
     const it = CAT.items[key]; const pr = {proveAntal:d.vekt.proveAntal, proveVekt:d.vekt.proveVekt, unit:d.vekt.unit};
     if (stable(it.prove || {}) !== stable(pr)){ it.prove = pr; it.updatedAt = now; saveCat(false); }
@@ -2797,7 +2804,10 @@ function saveDraft(){
     vekt:d.modus === 'vekt' ? {proveAntal:parseNum(d.vekt.proveAntal), proveVekt:parseNum(d.vekt.proveVekt), total:parseNum(d.vekt.total), tara:parseNum(d.vekt.tara) || 0, unit:d.vekt.unit} : null,
     mal:d.modus === 'mal' && tbMalType(d.eining) ? tbMalLagre(d) : null,
     merknad:(d.merknad || '').trim(), ukurant:!!d.ukurant, tellar:old ? old.tellar : curTellar(), tid:old ? old.tid : now, updatedAt:now, deleted:false};
-  if (old) l.endraAv = curTellar();
+  if (old){ l.endraAv = curTellar();
+    const endra = ['antal', 'eining', 'sek', 'namn', 'innpris'].some(f => String(old[f] ?? '') !== String(l[f] ?? ''));
+    l.hist = endra ? [...(old.hist || []), {tid:old.updatedAt, av:old.endraAv || old.tellar, antal:old.antal, eining:old.eining, innpris:old.innpris, sek:old.sek, namn:old.namn}].slice(-10) : (old.hist || undefined);
+    if (!l.hist) delete l.hist; }
   if (old && nySek !== old.sek) l.flyttaFra = old.sek;
   T.linjer[l.id] = l; saveLocal();
   draft = null;
@@ -3333,6 +3343,7 @@ function catEdit(k){
       const nyEin = $('#ce-ein').value, bytEin = !!k && nyEin !== (it.eining || 'stk');
       const nyIt = {...it, namn, varenr:$('#ce-varenr').value.trim(), ean:$('#ce-ean').value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), pris:isNaN(pris) ? null : pris, innpris:isNaN(inn) ? null : inn, mva:+$('#ce-mva').value, eining:bytEin ? (it.eining || 'stk') : nyEin, sek:$('#ce-sek').value, updatedAt:nowISO(), deleted:false};
       delete nyIt._s;
+      if (k && nyIt.innpris !== it.innpris) prisLogg(nyIt, nyIt.innpris);
       if (!k){ nyIt.k = catKey(nyIt); if (CAT.items[nyIt.k] && !CAT.items[nyIt.k].deleted) return toast('Det finst alt ei vare med same varenr./strekkode', 'err'); }
       CAT.items[nyIt.k] = nyIt; saveCat(true); closeModal();
       const oppfrisk = () => { renderCatList($('#cat-q') ? $('#cat-q').value : ''); if ($('#cat-stats')) $('#cat-stats').innerHTML = catStatsHTML(); };
@@ -4933,7 +4944,7 @@ const ACT = {
     const inp = document.querySelector(`[data-pris="${id}"]`); const v = parseNum(inp && inp.value);
     if (!(v > 0)) return toast('Skriv inn innkjøpsprisen', 'err');
     T.linjer[id] = {...l, innpris:round2(v), updatedAt:nowISO(), endraAv:curTellar()};
-    if (l.key && CAT.items[l.key]){ CAT.items[l.key].innpris = round2(v); CAT.items[l.key].updatedAt = nowISO(); saveCat(true); }
+    if (l.key && CAT.items[l.key]){ prisLogg(CAT.items[l.key], round2(v)); CAT.items[l.key].innpris = round2(v); CAT.items[l.key].updatedAt = nowISO(); saveCat(true); }
     saveLocal(); render(); toast('Innkjøpspris lagra: ' + l.namn, 'ok');
   },
   'sal-velg':() => $('#file-sal').click(),
@@ -4978,7 +4989,7 @@ const ACT = {
     };
     if (!n) confirmBox('Ingen varer her', 'Seksjonen har ingen talde varer. Merke han ferdig likevel (tom)?', 'Merk ferdig', ok); else ok();
   },
-  'sek-opne':() => { const id = route.id; T.status[id] = {ferdig:false, av:curTellar(), tid:nowISO(), updatedAt:nowISO()}; saveLocal(); render(); },
+  'sek-opne':() => { const id = route.id, gml = T.status[id]; if (STAFF && gml && gml.godkjent) return toast('Berre administrator kan opne ein godkjend seksjon'); T.status[id] = {ferdig:false, av:curTellar(), opnaAv:curTellar(), tid:nowISO(), updatedAt:nowISO(), ...(gml && gml.godkjent ? {grunn:'Opna i appen etter godkjenning'} : {})}; saveLocal(); render(); },
   'rapport-print':() => rapportPrint(),
   'rapport-lister':() => rapportPrint({berreLister:true}),
   'pv-close':() => closePreview(),
