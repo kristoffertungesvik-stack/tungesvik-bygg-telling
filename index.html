@@ -559,6 +559,16 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
   #scanner.hurtig.vare .bot{display:flex}
   #scanner.hurtig .hp-pad button{min-height:64px;font-size:26px}
 }
+/* hurtigteljing: tal bord × lengd */
+.hp-lm{display:flex;align-items:stretch;gap:8px;margin:10px 0 4px}
+.hp-boks{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:2px solid #D8D3C7;border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:#1E2A30;text-align:left;min-width:0}
+.hp-boks > span{font-size:12.5px;color:#5A5F63;font-weight:600}
+.hp-boks b{font-size:34px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.hp-boks b small{font-size:16px;font-weight:700;color:#5A5F63}
+.hp-boks.on{border-color:var(--acc,#EE5833);box-shadow:0 0 0 3px rgba(238,88,51,.18)}
+.hp-gong{align-self:center;font-size:22px;font-weight:800;color:#5A5F63}
+.hp-lmsum{display:flex;flex-direction:column;gap:2px;margin:0 0 8px}
+.hp-lmsum .hp-sum{margin-left:0;font-size:17px}
 /* søk og skjema */
 .sugg-talt{display:inline-block;margin-top:4px;font-size:12.5px;font-weight:700;color:#1E6B34;background:rgba(52,199,89,.16);border-radius:6px;padding:1px 8px}
 .sugg-talt.annan{color:#8A5A00;background:rgba(255,204,0,.22)}
@@ -1246,6 +1256,10 @@ function vektAntal(v){
   const netto = t - ta; if (netto <= 0) return 0;
   return Math.round(netto / (pv / pa));
 }
+function malTekst(l){
+  const m = l.mal; if (!m || m.type !== 'lm' || !(m.r || []).length) return '';
+  return m.r.filter(r => +r.n > 0 && +r.l > 0).map(r => `${qty(+r.n)} stk à ${fmtIn(+r.l)} m`).join(' + ') + (m.snitt ? ' (snittlengd)' : '');
+}
 function vektTekst(l){
   const v = l.vekt; if (!v) return '';
   const u = v.unit || 'g', pa = parseNum(v.proveAntal), pv = parseNum(v.proveVekt);
@@ -1931,7 +1945,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    Kameraet står på. «Skriv tal»: skann → tal på talknappane → Lagre → neste vare.
    «+1 per skanning»: kvar skanning legg 1 til på linja for vara (same tellar, same seksjon).
    Same strekkode blir ikkje lesen på nytt før han har vore ute av biletet ei lita stund. */
-const LS_HURTIG = 'tb-hurtig';
+const LS_HURTIG = 'tb-hurtig', LS_SNITT = 'tb-snitt';
 const LS_SIST_SEK = 'tb-sist-sek';
 function hurtigModus(){ return lsGet(LS_HURTIG, 'tal') === 'pluss' ? 'pluss' : 'tal'; }
 function hurtigModusHTML(){
@@ -1944,7 +1958,22 @@ function hurtigReol(code){
   return m ? m[1].toUpperCase() : null;
 }
 const Hurtig = {
-  on:false, item:null, antal:'', mva:null, vent:'', ventT:0, pause:false, sist:null, melding:'', meldingT:null, mvaMem:{},
+  on:false, item:null, antal:'', mva:null, vent:'', ventT:0, pause:false, sist:null, melding:'', meldingT:null, mvaMem:{}, felt:'antal', lengdTxt:'',
+  /* lengd per bord for lm-varer: etiketten, fast lengd i namnet, snittet du brukte sist for vara, eller sist brukte snitt */
+  startLengd(d){
+    if (d.lengd > 0) return {l:d.lengd, k:'etikett'};
+    const n = tbLengdFraNamn(d.namn); if (n) return {l:n, k:'namn'};
+    const m = lsGet(LS_SNITT, {}) || {};
+    if (d.key && m[d.key] > 0) return {l:m[d.key], k:'snitt'};
+    const it = d.key && CAT.items[d.key]; if (it && it.malStd && it.malStd.l > 0) return {l:it.malStd.l, k:'snitt'};
+    if (m._sist > 0) return {l:m._sist, k:'sist'};
+    return {l:null, k:''};
+  },
+  lagreSnitt(d){
+    if (!(d.lengd > 0) || d.lengdKjelde === 'etikett' || d.lengdKjelde === 'namn') return;
+    const m = lsGet(LS_SNITT, {}) || {}; if (d.key) m[d.key] = round2(d.lengd); m._sist = round2(d.lengd); lsSet(LS_SNITT, m);
+  },
+  lmVare(d){ return !!d && tbMalType(d.eining) === 'lm'; },
   start(){
     if (route.v !== 'sek') return;
     if (locked()) return toast('Teljinga er avslutta', 'err');
@@ -1998,6 +2027,8 @@ const Hurtig = {
     if (!it){ Scanner.close(); ukjendKode(code); return; }
     const d = newDraft(route.id, {item:it, code, lengd});
     if (d.modus === 'vekt'){ Scanner.close(); showForm(d); toast('Denne vara blir talt med vekt – fyll inn skjemaet'); return; }
+    if (this.lmVare(d)){ const s = this.startLengd(d); d.lengd = s.l || 0; d.lengdKjelde = s.k; }
+    this.felt = this.lmVare(d) && !(d.lengd > 0) ? 'lengd' : 'antal'; this.lengdTxt = d.lengd > 0 ? fmtIn(d.lengd) : '';
     this.item = d; this.antal = '';
     this.mva = d.mva == null || d.mva === '' ? null : +d.mva;
     if (this.mva == null){
@@ -2028,7 +2059,7 @@ const Hurtig = {
     if (this.mva == null) return this.msg('Vel mva-sats først', 'err');
     if (d.key) this.mvaMem[d.key] = this.mva;
     const l = this.nyLinje(d, antal, false);
-    if (d.lengd > 0 && tbMalType(d.eining) === 'lm'){ l.modus = 'mal'; l.mal = {type:'lm', r:[{n:antal, l:round2(d.lengd)}], pk:null, laus:null, per:null}; l.antal = round2(antal * d.lengd); saveLocal(); }
+    if (d.lengd > 0 && tbMalType(d.eining) === 'lm'){ l.modus = 'mal'; l.mal = {type:'lm', r:[{n:antal, l:round2(d.lengd)}], pk:null, laus:null, per:null}; if (d.lengdKjelde === 'snitt' || d.lengdKjelde === 'sist') l.mal.snitt = true; l.antal = round2(antal * d.lengd); saveLocal(); this.lagreSnitt(d); }
     this.sist = {id:l.id, pluss:false};
     this.item = null; this.pause = false; this.panel(); this.oppdater();
   },
@@ -2036,7 +2067,8 @@ const Hurtig = {
     const d = this.item; if (!d) return;
     if (locked()) return this.msg('Teljinga er avslutta', 'err');
     if (d.key) this.mvaMem[d.key] = this.mva;
-    if (d.lengd > 0 && tbMalType(d.eining) === 'lm') return this.plussLengd(d);
+    if (this.lmVare(d) && !(d.lengd > 0)){ this.felt = 'lengd'; this.pause = true; this.panel(); this.msg('Skriv snittlengda på borda først', 'err'); return null; }
+    if (d.lengd > 0 && tbMalType(d.eining) === 'lm'){ this.lagreSnitt(d); return this.plussLengd(d); }
     let l = this.plussLinje(d);
     if (l){ l.antal = round2((parseNum(l.antal) || 0) + 1); l.updatedAt = nowISO(); saveLocal(); }
     else l = this.nyLinje(d, 1, true);
@@ -2051,6 +2083,7 @@ const Hurtig = {
     if (!l){ l = this.nyLinje(d, 0, true); l.modus = 'mal'; l.mal = {type:'lm', r:[], pk:null, laus:null, per:null}; }
     const r = l.mal.r.find(x => Math.abs(+x.l - L) < 0.001);
     if (r) r.n = (+r.n || 0) + 1; else l.mal.r.push({n:1, l:L});
+    if (d.lengdKjelde === 'snitt' || d.lengdKjelde === 'sist') l.mal.snitt = true;
     l.mal.r.sort((a, b) => b.l - a.l);
     l.antal = round2(l.mal.r.reduce((a, x) => a + x.n * x.l, 0)); l.updatedAt = nowISO(); saveLocal();
     this.sist = {id:l.id, pluss:true, lengd:L};
@@ -2061,6 +2094,7 @@ const Hurtig = {
   plussFraKode(it, code, lengd){
     const d = newDraft(route.id, {item:it, code, lengd});
     if (d.modus === 'vekt') return false;
+    if (this.lmVare(d)){ const s = this.startLengd(d); if (!s.l) return false; d.lengd = s.l; d.lengdKjelde = s.k; }
     let mva = d.mva == null || d.mva === '' ? null : +d.mva;
     if (mva == null){ const tidl = this.plussLinje(d); if (tidl) mva = +tidl.mva; else if (d.key && this.mvaMem[d.key] != null) mva = this.mvaMem[d.key]; }
     if (mva == null) return false;
@@ -2088,8 +2122,20 @@ const Hurtig = {
     this.panel(); this.oppdater(); this.msg(s.pluss && !l.deleted ? '−1 ' + l.namn : 'Linja er sletta', 'ok');
   },
   hopp(){ this.item = null; this.pause = false; this.panel(); },
+  setFelt(f){ if (!this.item) return; this.felt = f === 'lengd' ? 'lengd' : 'antal'; this.panel(); },
   tast(v){
     if (!this.item) return;
+    if (this.felt === 'lengd'){
+      let a = this.lengdTxt;
+      if (v === 'del') a = a.slice(0, -1);
+      else if (v === ',') { if (!a.includes(',')) a = (a || '0') + ','; }
+      else if (/^\d$/.test(v)) { if (a.replace(',', '').length < 5) a = (a === '0' ? '' : a) + v; }
+      this.lengdTxt = a; const L = parseNum(a); this.item.lengd = L > 0 && L <= 30 ? L : 0; this.item.lengdKjelde = 'snitt';
+      const e = $('#hp-lengd'); if (e) e.textContent = a || '–';
+      const k = $('#hp-lkj'); if (k) k.textContent = 'Snittlengd';
+      const s = $('#hp-sum'); if (s) s.innerHTML = this.sumTxt();
+      return;
+    }
     let a = this.antal;
     if (v === 'del') a = a.slice(0, -1);
     else if (v === ',') { if (!a.includes(',')) a = (a || '0') + ','; }
@@ -2102,7 +2148,7 @@ const Hurtig = {
     const d = this.item, n = parseNum(this.antal), p = parseNum(d.innpris) > 0 ? parseNum(d.innpris) : NaN;
     const lm = d.lengd > 0 && tbMalType(d.eining) === 'lm', a = lm ? round2(n * d.lengd) : n;
     if (!(a > 0)) return '';
-    if (lm) return '= ' + qty(a) + ' lm' + (isNaN(p) || !VIS_PRIS ? '' : ' · ' + kr(round2(a * p)) + ' kr');
+    if (lm || this.lmVare(d)) return '= ' + qty(a) + ' lm' + (isNaN(p) || !VIS_PRIS ? '' : ' · ' + kr(round2(a * p)) + ' kr');
     if (isNaN(p) || !VIS_PRIS) return '';
     return '= ' + kr(round2(a * p)) + ' kr';
   },
@@ -2133,7 +2179,16 @@ const Hurtig = {
     const pris = parseNum(d.innpris);
     const meta = [VIS_PRIS ? (!(pris > 0) ? '<b style="color:#B3261E">manglar innkjøpspris</b>' : kr(pris) + ' kr innkjøp') : '', this.mva != null ? this.mva + ' % mva' : '', esc(einT(d.eining || 'stk'))].filter(Boolean).join(' · ');
     const mvaVal = this.mva == null || m === 'tal' ? `<div class="hp-lbl">${this.mva == null ? '<b>Vel mva-sats</b> (15 % mat og drikke, 25 % anna)' : 'Mva-sats'}</div><div class="chips hp-chips">${MVA_SATSAR.map(x => `<button type="button" class="chip ${this.mva === x ? 'on' : ''}" data-act="hurtig-mva" data-v="${x}">${x} %</button>`).join('')}</div>` : '';
-    const pad = m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${d.lengd > 0 && tbMalType(d.eining) === 'lm' ? 'bord à ' + esc(fmtIn(d.lengd)) + ' m' : esc(einT(d.eining || 'stk'))}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
+    const lmv = this.lmVare(d), kjT = {etikett:'Lengd frå etiketten', namn:'Lengd frå namnet', snitt:'Snittlengd', sist:'Snittlengd'}[d.lengdKjelde] || 'Snittlengd';
+    const padK = `<div class="hp-pad">${['7','8','9','4','5','6','1','2','3',',','0','del'].map(k => `<button type="button" data-act="hurtig-tast" data-v="${k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>`;
+    const lmBoks = `<div class="hp-lm">
+        ${m === 'tal' ? `<button type="button" class="hp-boks ${this.felt === 'antal' ? 'on' : ''}" data-act="hurtig-felt" data-v="antal"><span>Tal bord</span><b id="hp-antal">${esc(this.antal || '0')}</b></button><span class="hp-gong">×</span>` : ''}
+        <button type="button" class="hp-boks ${this.felt === 'lengd' ? 'on' : ''}" data-act="hurtig-felt" data-v="lengd"><span id="hp-lkj">${esc(kjT)}</span><b><span id="hp-lengd">${esc(this.lengdTxt || '–')}</span> <small>m</small></b></button>
+      </div>
+      <div class="hp-lmsum"><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span><span class="tiny muted">${this.felt === 'lengd' ? 'Skriv lengda per bord. Tøm feltet for å skrive lm direkte.' : 'Trykk på lengda for å endre ho.'}</span></div>`;
+    const pad = lmv && (m === 'tal' || this.felt === 'lengd') ? `${lmBoks}${padK}
+      <div class="btnrow hp-btns"><button type="button" class="btn big" data-act="hurtig-hopp">Hopp over</button><button type="button" class="btn primary big" data-act="${m === 'tal' ? 'hurtig-ok' : 'hurtig-lengd-ok'}" style="flex:2">${m === 'tal' ? '✓ Lagre' : '✓ Bruk lengda, +1 bord'}</button></div>`
+      : m === 'tal' ? `<div class="hp-tal"><span id="hp-antal">${esc(this.antal || '0')}</span> <small>${d.lengd > 0 && tbMalType(d.eining) === 'lm' ? 'bord à ' + esc(fmtIn(d.lengd)) + ' m' : esc(einT(d.eining || 'stk'))}</small><span id="hp-sum" class="hp-sum">${this.sumTxt()}</span></div>
       <div class="hp-pad">${['7','8','9','4','5','6','1','2','3',',','0','del'].map(k => `<button type="button" data-act="hurtig-tast" data-v="${k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>
       <div class="btnrow hp-btns"><button type="button" class="btn big" data-act="hurtig-hopp">Hopp over</button><button type="button" class="btn primary big" data-act="hurtig-ok" style="flex:2">✓ Lagre</button></div>`
       : `<div class="btnrow hp-btns"><button type="button" class="btn big" data-act="hurtig-hopp">Hopp over</button></div>`;
@@ -2819,7 +2874,7 @@ function dokHovud(M){
   return `<header class="d-head">${l || '<span></span>'}<div class="d-firma"><b>${esc(M.firma || '')}</b>${M.orgnr ? `<span>Org.nr. ${esc(orgnrFmt(M.orgnr))}</span>` : ''}${M.stad ? `<span>${esc(M.stad)}</span>` : ''}</div></header>`;
 }
 function linjeRad(l, c, i, medListe){
-  return `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c dim">${i + 1}</td>${medListe ? `<td>${tbTag(l.sek)}</td>` : ''}<td class="vn">${esc(l.varenr || '')}${l.ean ? `<div class="ean">${esc(l.ean)}</div>` : ''}</td><td>${esc(l.namn)}${medListe ? dokTaggar({...l, ukurant:false}) : dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="tid">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ', e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="tid">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`;
+  return `<tr class="${l.ukurant ? 'ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}${utanPrisL(l) ? ' utanpris' : ''}"><td class="c dim">${i + 1}</td>${medListe ? `<td>${tbTag(l.sek)}</td>` : ''}<td class="vn">${esc(l.varenr || '')}${l.ean ? `<div class="ean">${esc(l.ean)}</div>` : ''}</td><td>${esc(l.namn)}${medListe ? dokTaggar({...l, ukurant:false}) : dokTaggar(l)}${l.vekt ? `<div class="vekt">${esc(vektTekst(l))}</div>` : ''}${malTekst(l) ? `<div class="vekt">${esc(malTekst(l))}</div>` : ''}${l.merknad ? `<div class="vekt">${esc(l.merknad)}</div>` : ''}${l.endraAv ? `<div class="tid">${l.flyttaFra ? 'Flytta frå ' + esc(l.flyttaFra) + ', e' : 'E'}ndra av ${esc(l.endraAv)} ${esc(fmtDT(l.updatedAt))}</div>` : ''}</td><td class="n">${qty(parseNum(l.antal))}</td><td>${esc(einT(l.eining))}</td><td class="n">${c.inn ? kr(c.inn) : '–'}</td><td class="n">${kr(c.kost)}</td><td class="tid">${esc((l.tellar || '').split(' ')[0])}<br>${esc(fmtDato(l.tid).slice(0, 6))} ${esc(fmtKl(l.tid))}</td></tr>`;
 }
 const LINJE_HOVUD = medListe => `<thead><tr><th class="c">Nr</th>${medListe ? '<th>Liste</th>' : ''}<th>Varenr. og strekkode</th><th>Varetekst</th><th class="n">Mengd</th><th>Eining</th><th class="n">Innkjøpspris</th><th class="n">Kostverdi</th><th>Talt</th></tr></thead>`;
 
@@ -4654,6 +4709,8 @@ const ACT = {
   'tb-ikon-fjern':() => tbFjernBilde('ikon'),
   'hurtig-modus':el => Hurtig.setModus(el.dataset.v),
   'hurtig-ok':() => Hurtig.lagre(),
+  'hurtig-felt':el => Hurtig.setFelt(el.dataset.v),
+  'hurtig-lengd-ok':() => { const d = Hurtig.item; if (!d || !(d.lengd > 0)) return Hurtig.msg('Skriv lengda per bord', 'err'); Hurtig.felt = 'antal'; Hurtig.pluss(); },
   'hurtig-hopp':() => Hurtig.hopp(),
   'hurtig-tast':el => Hurtig.tast(el.dataset.v),
   'hurtig-mva':el => Hurtig.velMva(el.dataset.v),
