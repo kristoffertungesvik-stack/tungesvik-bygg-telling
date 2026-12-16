@@ -138,6 +138,9 @@ svg.map{display:block;width:100%;height:auto;max-width:640px;margin:0 auto;user-
 .sek-head .code{font-weight:800;font-size:20px;background:var(--slate);color:#fff;border-radius:9px;padding:6px 10px}
 .search{display:flex;gap:8px;position:relative}
 .search input{flex:1;min-width:0}
+.sok-rad .nyvare-btn{flex:0 0 auto;white-space:nowrap;background:rgba(0,122,255,.10);color:#0060CC;border:1px solid rgba(0,122,255,.28);font-weight:600}
+.sok-rad .nyvare-btn:hover{background:rgba(0,122,255,.16)}
+@media (max-width:640px){.sok-rad{flex-wrap:wrap}.sok-rad .nyvare-btn{flex:1 1 100%}}
 #forslag{margin-top:6px;display:flex;flex-direction:column;gap:5px}
 .sugg{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);background:#FBFAF7;border-radius:9px;padding:9px 11px;cursor:pointer;text-align:left;width:100%}
 .sugg b{font-weight:600}
@@ -2551,7 +2554,7 @@ function viewSek(){
     h += `<div class="card" id="addcard"><h2>Legg til vare</h2>
       <div class="btnrow" style="margin:0"><button class="btn ochre big" data-act="hurtig" style="flex:3">⚡ Hurtigteljing</button><button class="btn big" data-act="scan-vare" style="flex:2">📷 Skann éin</button></div>
       ${hurtigModusHTML()}
-      <div class="search" style="margin-top:10px"><input id="kode" type="text" placeholder="${STAFF ? 'Strekkode eller namn på vara' : 'Strekkode, varenr. eller namn'}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" data-act="kode-ok">Finn</button></div>
+      <div class="search sok-rad" style="margin-top:10px"><input id="kode" type="text" placeholder="${STAFF ? 'Strekkode eller namn på vara' : 'Strekkode, varenr. eller namn'}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn primary" data-act="kode-ok">Finn</button><button class="btn nyvare-btn" data-act="ny-vare" title="Legg inn ei vare som ikkje finst i varelista">+ Ny vare / ikkje i varelista</button></div>
       <div class="tiny muted" style="margin-top:4px">Handskannar fungerer òg: skann rett inn i feltet.</div>
       <div id="forslag"></div><div id="formwrap">${draft && draft.sek === s.id ? formHTML(draft) : ''}</div></div>`;
   }
