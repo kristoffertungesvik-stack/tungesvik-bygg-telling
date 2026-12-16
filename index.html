@@ -523,6 +523,9 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 .merk summary::-webkit-details-marker{display:none}
 .merk[open] summary{color:var(--muted)}
 .merk input{width:100%}
+.form .opt{font-weight:400;color:var(--muted,#6b6f73);font-size:13px}
+.form .kommentar textarea{width:100%;min-height:64px;resize:vertical;line-height:1.35}
+.line .l-merk{display:block;font-size:13px;color:#0060CC;margin-top:2px;white-space:normal}
 .f-meta{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
 .f-meta span{background:var(--chip,#F2F2F7);border-radius:999px;padding:5px 11px;font-size:14px;font-weight:600}
 @media (min-width:1000px){
@@ -2573,7 +2576,7 @@ function sekLiveHTML0(id){
     const c = lineCalc(l); sum += c.kost;
     const info = `${qty(parseNum(l.antal))} ${esc(einT(l.eining))}${l.modus === 'vekt' ? ' (vege)' : ''}${VIS_PRIS ? ' × ' + (c.inn ? kr(c.inn) : '<b style="color:var(--err)">manglar innkjøpspris</b>') : ''} · ${esc(l.mva)} % · ${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)}`;
     const right = VIS_PRIS ? `${kr(c.kost)}<span>kr</span>` : `${qty(parseNum(l.antal))}<span>${esc(einT(l.eining))}</span>`;
-    return `<div class="line${l.ukurant ? ' ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}"><span class="nr">#${i + 1}</span><div class="mid"><b>${PEND.has(l.id) && ghOn() ? '<span title="Ventar på deling">⏳ </span>' : ''}${esc(l.namn)}</b>${linjeTaggar(l)}<span>${info}</span></div><div class="sum">${right}</div>${locked() ? '' : `<button data-act="line-edit" data-id="${l.id}" aria-label="Endre">✎</button>`}</div>`;
+    return `<div class="line${l.ukurant ? ' ukur' : ''}${ikkjeIVarelista(l) ? ' ny' : ''}"><span class="nr">#${i + 1}</span><div class="mid"><b>${PEND.has(l.id) && ghOn() ? '<span title="Ventar på deling">⏳ </span>' : ''}${esc(l.namn)}</b>${linjeTaggar(l)}<span>${info}</span>${l.merknad && !String(l.namn || '').includes(l.merknad) ? `<span class="l-merk">💬 ${esc(l.merknad)}</span>` : ''}</div><div class="sum">${right}</div>${locked() ? '' : `<button data-act="line-edit" data-id="${l.id}" aria-label="Endre">✎</button>`}</div>`;
   }).reverse();
   return `<div class="card"><h2>Talde varer (${ls.length})</h2><div class="lines">${rows.join('')}</div>
     ${VIS_PRIS ? `<div style="margin-top:10px;font-weight:800">Sum seksjon: ${kr(sum)} kr kostverdi <span class="small muted" style="font-weight:400">(innkjøpspris eks. mva)</span></div>` : ''}</div>`;
@@ -2592,6 +2595,7 @@ function newDraft(sekId, src){
     const t = src.text.trim();
     if (/^\d{6,14}$/.test(t)) d.ean = t; else d.namn = t;
   }
+  if (!(src && src.item) && (d.mva == null || d.mva === '')) d.mva = 25;
   return d;
 }
 function draftFromLine(l){
@@ -2613,9 +2617,10 @@ function formHTML(d){
     ${d.id ? `<div class="tag warn" style="margin-bottom:6px">Endrar linje – talt av ${esc(d.tellar || '')} ${esc(fmtDT(d.tid))}</div>` : ''}
     ${d.fromCat ? `<div class="vare-namn">${esc(d.namn)}</div><div class="vare-meta">${[d.varenr && 'Varenr. ' + esc(d.varenr), d.ean && 'Strekkode ' + esc(d.ean)].filter(Boolean).join(' · ')} ${d.manuell ? '<span class="tag ny">Ikkje i varelista – lagt inn manuelt</span>' : `<span class="tag ok">${esc((CAT.items[d.key] && CAT.items[d.key].kjelde) || 'Prisfil')}</span>`}</div>${strekkodeKnapp(d)}`
       : `<div class="tag ny">${d.id ? 'Ikkje i varelista (manuell vare)' : 'Ny vare – ikkje i varelista'}</div>
-         <label>Varenamn<input data-f="namn" type="text" value="${esc(d.namn)}" placeholder="t.d. Skrue 4x40 forsinka" autocomplete="off"></label>
+         <label>Varenamn <span class="opt">– kan stå tomt om du skriv kommentar</span><input data-f="namn" type="text" value="${esc(d.namn)}" placeholder="t.d. Skrue 4x40 forsinka" autocomplete="off"></label>
          <label>Strekkode (om vara har det)<span class="search" style="margin-top:4px"><input data-f="ean" id="f-ean" type="text" inputmode="numeric" value="${esc(d.ean)}" autocomplete="off" placeholder="Ingen strekkode"><button type="button" class="btn" data-act="f-scan-ean" aria-label="Skann strekkoden">📷 Skann</button></span></label>
-         ${d.id ? '' : '<div class="tiny muted" style="margin-top:4px">Vara vert lagra i varelista, så ho vert funnen neste gong nokon skannar eller søkjer på namnet.</div>'}`}
+         <label class="kommentar">Kommentar – kva er vara, og kvar ligg ho?<textarea data-f="merknad" id="f-kommentar" rows="2" placeholder="t.d. blå PVC-rør 32 mm, ca. 3 m lange, ligg bak døra">${esc(d.merknad)}</textarea></label>
+         ${d.id ? '' : '<div class="tiny muted" style="margin-top:4px">Vara vert lagra i varelista, så ho vert funnen neste gong nokon skannar eller søkjer på namnet. Kommentaren følgjer linja til rapporten og Excel.</div>'}`}
     ${dup.length ? `<div class="banner ${dupAnnan ? 'warn' : 'info'} small" style="margin:8px 0 0">⚠ <b>Alt talt:</b> ${dup.map(l => `<b>${l.sek}</b> ${qty(parseNum(l.antal))} ${esc(einT(l.eining))} (${esc((l.tellar || '').split(' ')[0])} ${fmtKl(l.tid)})`).join(' · ')}.<br>${dupAnnan ? 'Pass på at du ikkje tel dei same varene to gonger.' : 'Ny mengd vert lagra som eiga linje.'}</div>` : ''}
     ${d.fromCat && !formEnkel(d) ? '' : detaljar}
     <div class="lbl">Teljemåte</div>
@@ -2630,7 +2635,7 @@ function formHTML(d){
           <div id="f-vcalc" style="margin-top:10px"></div></div>`}
     ${d.fromCat && !formEnkel(d) ? detaljar : ''}
     <label class="ukur-val"><input type="checkbox" data-f="ukurant" ${d.ukurant ? 'checked' : ''}><span><b>Ukurant</b><small>Skadd, gammal eller vanskeleg å selje</small></span></label>
-    <details class="merk" ${d.merknad ? 'open' : ''}><summary>${d.merknad ? 'Merknad' : '+ Legg til merknad'}</summary><input data-f="merknad" type="text" value="${esc(d.merknad)}" autocomplete="off" placeholder="Valfritt"></details>
+    ${d.fromCat ? `<details class="merk" ${d.merknad ? 'open' : ''}><summary>${d.merknad ? 'Merknad' : '+ Legg til merknad'}</summary><input data-f="merknad" type="text" value="${esc(d.merknad)}" autocomplete="off" placeholder="Valfritt"></details>` : ''}
     ${d.id ? `<label>Seksjon – vel ein annan for å flytte linja<select data-f="flyttSek">${allSek().map(s => `<option value="${s.id}" ${s.id === (d.flyttSek || d.sek) ? 'selected' : ''}>${s.id} ${esc(s.namn)}</option>`).join('')}</select></label>` : ''}
     ${VIS_PRIS ? '<div class="sumline" id="f-sum"></div>' : ''}
     <div class="btnrow"><button type="button" class="btn primary big" data-act="f-save" style="flex:2">${d.id ? 'Lagre endring' : 'Lagre linje'}</button><button type="button" class="btn big" data-act="f-cancel">Avbryt</button></div>
@@ -2703,8 +2708,10 @@ function saveDraft(){
   const d = draft; if (!d) return;
   if (locked()) return toast('Teljinga er avslutta', 'err');
   if (!curTellar()) return velTellar(() => saveDraft());
-  const namn = (d.namn || '').trim();
-  if (!namn) { toast('Skriv inn varenamn', 'err'); const e = $('[data-f=namn]'); if (e) e.focus(); return; }
+  let namn = (d.namn || '').trim();
+  const kommentar = String(d.merknad || '').trim();
+  if (!namn && !d.fromCat && kommentar) namn = 'Ukjend vare – ' + (kommentar.length > 60 ? kommentar.slice(0, 57).trim() + '…' : kommentar);
+  if (!namn) { toast(d.fromCat ? 'Skriv inn varenamn' : 'Skriv varenamn eller ein kommentar', 'err'); const e = $(d.fromCat ? '[data-f=namn]' : '#f-kommentar'); if (e) e.focus(); return; }
   const antal = draftAntal(d);
   if (!(antal > 0)) { toast(d.modus === 'vekt' ? 'Fyll inn prøve og totalvekt' : 'Skriv inn mengd', 'err'); const e = $(d.modus === 'vekt' ? '#f-total' : '#f-antal'); if (e) e.focus(); return; }
   if (d.mva == null || d.mva === '' || !MVA_SATSAR.includes(+d.mva)) { toast('Vel mva-sats for vara', 'err'); const e = $('[data-act=f-mva]'); if (e) e.scrollIntoView({block:'center'}); return; }
