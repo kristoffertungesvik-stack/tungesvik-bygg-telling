@@ -1354,7 +1354,17 @@ function kodarFraLinjer(){
   }
   if (n) saveCat(true);
 }
+/* GTIN-14 med pakningsindikator 1–8 = kartong eller bunt med fleire einingar (D-PAK/T-PAK) */
+function gtinOk(c){ const d = c.split('').map(Number), k = d.pop(); const s = d.reverse().reduce((a, x, i) => a + x * (i % 2 ? 1 : 3), 0); return (10 - s % 10) % 10 === k; }
+function erBuntkode(raw){ const g = gs1(raw); const c = g ? g.gtin : String(raw || '').trim().replace(/\s+/g, ''); return /^[1-8]\d{13}$/.test(c) && gtinOk(c); }
 function ukjendKode(code){
+  if (erBuntkode(code)) return openModal(`<h2>Kartong- eller buntkode</h2>
+    <p class="small" style="margin-top:0">Koden <b>${esc(code)}</b> står for ein kartong eller bunt med fleire einingar, ikkje éi vare. Appen lagrar han difor ikkje på vara, så han ikkje blir talt som 1 stk.</p>
+    <p class="small">Skann koden på sjølve vara, eller søk opp vara her og tel kor mange einingar det er.</p>
+    <input id="kk-sok" type="search" placeholder="Søk på namn eller varenr." autocomplete="off" enterkeyhint="search" data-kode="" data-bunt="1">
+    <div id="kk-treff" class="kk-treff"></div>
+    <div class="btnrow" style="margin-top:12px"><button type="button" class="btn ghost" data-act="modal-close">Lukk</button></div>`,
+    m => { const i = m.querySelector('#kk-sok'); if (i) setTimeout(() => i.focus(), 60); });
   openModal(`<h2>Ukjend strekkode</h2>
     <p class="small" style="margin-top:0">Koden <b>${esc(code)}</b> finst ikkje i varelista. Søk opp vara han står på, så blir koden lagra på vara. Neste gong held det å skanne.</p>
     <input id="kk-sok" type="search" placeholder="Søk på namn eller varenr." autocomplete="off" enterkeyhint="search" data-kode="${esc(code)}">
@@ -1367,12 +1377,14 @@ function renderKK(q, code){
   q = (q || '').trim();
   if (q.length < 2){ box.innerHTML = ''; return; }
   const hits = searchCat(q, 12);
-  box.innerHTML = hits.length ? hits.map(it => `<button type="button" class="sugg" data-act="kk-vel" data-k="${esc(it.k)}" data-kode="${esc(code)}"><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${it.varenr && it.varenr !== '1000' ? 'Varenr. ' + esc(it.varenr) + ' · ' : ''}${(it.ean || []).length ? 'Har strekkode ' + esc(it.ean[0]) : 'Ingen strekkode'}</span></span></button>`).join('')
+  const bunt = !!($('#kk-sok') && $('#kk-sok').dataset.bunt);
+  box.innerHTML = hits.length ? hits.map(it => `<button type="button" class="sugg" data-act="kk-vel" data-k="${esc(it.k)}" data-kode="${esc(code)}"${bunt ? ' data-bunt="1"' : ''}><span><b>${esc(it.namn)}</b><br><span class="tiny muted">${it.varenr && it.varenr !== '1000' ? 'Varenr. ' + esc(it.varenr) + ' · ' : ''}${(it.ean || []).length ? 'Har strekkode ' + esc(it.ean[0]) : 'Ingen strekkode'}</span></span></button>`).join('')
     : '<p class="small muted" style="margin:0">Fann ingen varer. Prøv eit anna ord, eller legg inn som ny vare.</p>';
 }
 function kopleKode(code, k, fraSkjema){
   code = (gs1(code) || {}).gtin || String(code || '').trim().replace(/\s+/g, '');
   const it = CAT.items[k]; if (!code || !it) return false;
+  if (erBuntkode(code)){ toast('Kartong- og buntkodar blir ikkje lagra på vara', 'err'); return false; }
   const annan = lookupCode(code);
   if (annan && annan.k !== it.k){ toast('Koden høyrer alt til «' + annan.namn + '»', 'err'); return false; }
   if (!(it.ean || []).includes(code)){ it.ean = [...(it.ean || []), code]; it.updatedAt = nowISO(); saveCat(true); }
@@ -4721,7 +4733,7 @@ const ACT = {
   'scan-zoom':() => Scanner.zoomNeste(),
   'scan-manual':() => Scanner.skrivInn(),
   'kode-ok':() => handleCode($('#kode').value),
-  'kk-vel':el => kopleKode(el.dataset.kode, el.dataset.k),
+  'kk-vel':el => { if (el.dataset.bunt){ const it = CAT.items[el.dataset.k]; closeModal(); if (it && route.v === 'sek') showForm(newDraft(route.id, {item:it})); return; } kopleKode(el.dataset.kode, el.dataset.k); },
   'kk-ny':el => { const c = el.dataset.kode; closeModal(); showForm(newDraft(route.id, {text:c})); },
   'f-kople-ean':() => { if (!draft || !draft.key) return; const k = draft.key; Scanner.open(code => { kopleKode(code, k, true); }); },
   'velg-vare':el => { const it = CAT.items[el.dataset.k]; if (it) showForm(newDraft(route.id, {item:it})); $('#kode').value = ''; },
