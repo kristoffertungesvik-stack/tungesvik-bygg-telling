@@ -523,6 +523,14 @@ table.t th{font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px
 .merk summary::-webkit-details-marker{display:none}
 .merk[open] summary{color:var(--muted)}
 .merk input{width:100%}
+.ein-rad{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ein-rad span{font-weight:700;font-size:17px;white-space:nowrap}
+.ein-rad input{width:120px;flex:0 0 auto;font-size:18px;text-align:right}
+.ein-rad .btn{min-height:40px;padding:6px 12px}
+.ein-val{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:500}
+.ein-val input{width:auto;margin:0}
+.ein-prev{margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--fill2,#f2f2f4);line-height:1.6}
+.cat-ein .chip{font-size:14px}
 .form .opt{font-weight:400;color:var(--muted,#6b6f73);font-size:13px}
 .form .kommentar textarea{width:100%;min-height:64px;resize:vertical;line-height:1.35}
 .line .l-merk{display:block;font-size:13px;color:#0060CC;margin-top:2px;white-space:normal}
@@ -3147,15 +3155,118 @@ function viewVarer(){
     <button class="btn primary big wide" data-act="imp-velg">📥 Vel fil (Excel eller CSV)</button></div>
   <div class="card"><h2>Søk og rediger</h2>
     <div class="search"><input id="cat-q" type="text" placeholder="Namn, varenr. eller strekkode" autocomplete="off"><button class="btn" data-act="cat-ny">+ Ny</button></div>
+    <div class="chips cat-ein" id="cat-ein" style="margin-top:8px">${catEinHTML()}</div>
+    <div class="tiny muted" style="margin-top:4px">Trykk på ei vare for å endre eininga. Prisen og det som alt er talt, blir rekna om.</div>
     <div id="cat-list" style="margin-top:8px"></div></div>
   <div class="btnrow"><button class="btn" data-act="cat-excel">⬇ Eksporter varelista (Excel)</button></div>`;
 }
 function afterVarer(){ renderCatList(''); }
 function renderCatList(q){
   const box = $('#cat-list'); if (!box) return;
-  const list = q && q.trim() ? (lookupCode(q) ? [lookupCode(q)] : searchCat(q, 60)) : IDX.list.slice(0, 40);
-  box.innerHTML = list.length ? list.map(it => `<div class="itemrow" data-act="cat-edit" data-k="${esc(it.k)}"><div class="mid"><b>${esc(it.namn)}</b><span>${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || []).join(', '))} · ${esc(it.mva)} % · ${esc(einT(it.eining || 'stk'))}${it.manuell ? ' · manuell' : ''}</span></div><b style="white-space:nowrap">${parseNum(it.pris) >= 0 ? kr(it.pris) : '–'}</b></div>`).join('') + (!q && IDX.list.length > 40 ? `<div class="tiny muted" style="padding:8px 2px">Viser 40 av ${IDX.list.length}. Søk for å finne fleire.</div>` : '')
+  const einOk = it => !CAT_EIN || (it.eining || 'stk') === CAT_EIN;
+  const alle = q && q.trim() ? (lookupCode(q) ? [lookupCode(q)] : searchCat(q, CAT_EIN ? 400 : 60)).filter(einOk) : IDX.list.filter(einOk);
+  const maks = CAT_EIN ? 200 : 40, list = q && q.trim() ? alle.slice(0, 60) : alle.slice(0, maks);
+  box.innerHTML = list.length ? list.map(it => `<div class="itemrow" data-act="cat-edit" data-k="${esc(it.k)}"><div class="mid"><b>${esc(it.namn)}</b><span>${esc(it.varenr ? 'Varenr. ' + it.varenr : '')} ${esc((it.ean || []).join(', '))} · ${esc(it.mva)} % · ${esc(einT(it.eining || 'stk'))}${it.manuell ? ' · manuell' : ''}</span></div><b style="white-space:nowrap">${parseNum(it.innpris) > 0 ? `${kr(it.innpris)} <span class="small muted" style="font-weight:500">/${esc(einT(it.eining || 'stk'))}</span>` : '–'}</b></div>`).join('') + (alle.length > list.length ? `<div class="tiny muted" style="padding:8px 2px">Viser ${qty(list.length)} av ${qty(alle.length)}. Søk for å finne fleire.</div>` : '')
     : `<div class="muted small">${q ? 'Ingen treff.' : 'Lista er tom.'}</div>`;
+}
+/* ---------- Endre eining på ei vare: reknar om prisane og gjer om talde linjer ---------- */
+const EIN_RANG = {pk:3, eske:3, rull:3, sett:3, par:2, stk:2, m:1, m2:1, kg:1, l:1};
+function arealFraNamn(namn){
+  const dim = String(namn || '').toUpperCase().match(/\d+(?:[.,]\d+)?(?:\s*[X×]\s*\d+(?:[.,]\d+)?)+/);
+  if (!dim) return null;
+  const tal = dim[0].split(/\s*[X×]\s*/).map(v => parseFloat(v.replace(',', '.'))).filter(v => v >= 300 && v <= 20000).sort((a, b) => b - a);
+  return tal.length >= 2 ? Math.round(tal[0] * tal[1] / 1e4) / 100 : null;
+}
+/* kor mange gamle einingar det er i 1 ny eining, om namnet seier det */
+function einFaktorForslag(it, gml, ny){
+  const L = tbLengdFraNamn(it.namn), A = arealFraNamn(it.namn);
+  /* berre for éin ting (stk): lengda/arealet i namnet gjeld éi plate eller eitt bord, ikkje ein pakke */
+  if (gml === 'm' && ny === 'stk' && L) return L;
+  if (ny === 'm' && gml === 'stk' && L) return 1 / L;
+  if (gml === 'm2' && ny === 'stk' && A) return A;
+  if (ny === 'm2' && gml === 'stk' && A) return 1 / A;
+  return null;
+}
+function einingLinjer(k, gml){ return Object.values(T.linjer).filter(l => !l.deleted && l.key === k && (l.eining || 'stk') === gml); }
+function einingBruk(k, ny, f, medPris, medLinjer){
+  const it = CAT.items[k]; if (!it) return 0;
+  const gml = it.eining || 'stk', now = nowISO();
+  const nyIt = {...it, eining:ny, updatedAt:now};
+  if (medPris){
+    if (parseNum(it.innpris) > 0) nyIt.innpris = round2(parseNum(it.innpris) * f);
+    if (parseNum(it.pris) > 0) nyIt.pris = round2(parseNum(it.pris) * f);
+  }
+  nyIt.omrekna = `${einT(gml)} → ${einT(ny)} (1 ${einT(ny)} = ${qty(f)} ${einT(gml)})` + (it.omrekna ? '; ' + it.omrekna : '');
+  delete nyIt._s;
+  CAT.items[k] = nyIt; saveCat(true);
+  let n = 0;
+  if (medLinjer && !locked()){
+    for (const l of einingLinjer(k, gml)){
+      const a0 = parseNum(l.antal), a = Math.round(a0 / f * 1000) / 1000;
+      const merk = `omrekna frå ${qty(a0)} ${einT(gml)}`;
+      const inn = parseNum(nyIt.innpris) > 0 ? nyIt.innpris : (parseNum(l.innpris) > 0 ? round2(parseNum(l.innpris) * f) : l.innpris);
+      const pr = parseNum(nyIt.pris) > 0 ? nyIt.pris : (parseNum(l.pris) > 0 ? round2(parseNum(l.pris) * f) : l.pris);
+      T.linjer[l.id] = {...l, eining:ny, antal:a, innpris:inn, pris:pr, modus:'stk', mal:null, vekt:null,
+        merknad:l.merknad ? l.merknad + ' (' + merk + ')' : merk, updatedAt:now};
+      n++;
+    }
+    if (n) saveLocal();
+  }
+  return n;
+}
+function einingDialog(k, ny, ok, avbryt){
+  const it = CAT.items[k]; if (!it) return;
+  const gml = it.eining || 'stk';
+  if (ny === gml){ if (ok) ok(it); return; }
+  const ls = einingLinjer(k, gml);
+  const forslag = einFaktorForslag(it, gml, ny);
+  /* den største eininga står til venstre: «1 pk = 4,10 m²» */
+  let snudd = (EIN_RANG[ny] || 2) < (EIN_RANG[gml] || 2) || (forslag && forslag < 1);
+  const fyll = () => { const f = forslag; return f ? fmtIn(Math.round((snudd ? 1 / f : f) * 1e4) / 1e4) : ''; };
+  const faktor = () => { const x = parseNum($('#ein-x').value); return x > 0 ? (snudd ? 1 / x : x) : null; };
+  const etikett = () => snudd ? [einT(gml), einT(ny)] : [einT(ny), einT(gml)];
+  const vis = () => {
+    const f = faktor(), [a, b] = etikett();
+    $('#ein-a').textContent = '1 ' + a + ' ='; $('#ein-b').textContent = b;
+    const p = $('#ein-prev');
+    if (!f){ p.innerHTML = '<span class="muted">Skriv inn kor mange det er, så ser du dei nye prisane her.</span>'; return; }
+    const medPris = $('#ein-pris').checked, r = [];
+    if (parseNum(it.innpris) > 0) r.push(`Innkjøpspris: <b>${kr(it.innpris)} kr/${esc(einT(gml))}</b> → <b>${kr(medPris ? it.innpris * f : it.innpris)} kr/${esc(einT(ny))}</b>`);
+    else r.push('<span class="muted">Vara har ingen innkjøpspris.</span>');
+    if (ls.length){
+      const l = ls[0], a0 = parseNum(l.antal);
+      r.push(locked() ? `<span style="color:var(--err)">Teljinga er avslutta – dei ${ls.length} talde linjene blir ikkje endra.</span>`
+        : `Talde linjer (${ls.length}): t.d. ${esc(l.sek)} <b>${qty(a0)} ${esc(einT(gml))}</b> → <b>${qty(Math.round(a0 / f * 1000) / 1000)} ${esc(einT(ny))}</b>`);
+    }
+    p.innerHTML = r.join('<br>');
+  };
+  openModal(`<h2>Endre eining</h2>
+    <p class="small" style="margin-top:0"><b>${esc(it.namn)}</b><br>Frå <b>${esc(einT(gml))}</b> til <b>${esc(einT(ny))}</b>. Prisen og det som alt er talt, blir rekna om, så verdien held seg rett.</p>
+    <div class="lbl">Kor mange er det?</div>
+    <div class="ein-rad"><span id="ein-a"></span><input id="ein-x" type="text" inputmode="decimal" autocomplete="off" value="${esc(fyll())}" placeholder="t.d. 4,10"><span id="ein-b"></span><button type="button" class="btn" id="ein-snu" title="Snu">⇄</button></div>
+    ${forslag ? '<div class="tiny muted" style="margin-top:4px">Forslaget er rekna frå målet i varenamnet – sjekk at det stemmer.</div>' : '<div class="tiny muted" style="margin-top:4px">Står ofte på pakken, t.d. «4,10 m² per pakke».</div>'}
+    <label class="ein-val"><input type="checkbox" id="ein-pris" checked> Rekn om innkjøpsprisen (og utsalsprisen)</label>
+    <div class="small ein-prev" id="ein-prev"></div>
+    <div class="btnrow"><button class="btn primary" id="ein-ok">Endre til ${esc(einT(ny))}</button><button class="btn" id="ein-avbryt">Avbryt</button></div>`, m => {
+    const x = m.querySelector('#ein-x');
+    x.oninput = vis; m.querySelector('#ein-pris').onchange = vis;
+    m.querySelector('#ein-snu').onclick = () => { const f = faktor(); snudd = !snudd; if (f) x.value = fmtIn(Math.round((snudd ? 1 / f : f) * 1e4) / 1e4); vis(); };
+    m.querySelector('#ein-avbryt').onclick = () => { closeModal(); if (avbryt) avbryt(); };
+    m.querySelector('#ein-ok').onclick = () => {
+      const f = faktor(); if (!f) { toast('Skriv inn kor mange det er', 'err'); x.focus(); return; }
+      const n = einingBruk(k, ny, f, m.querySelector('#ein-pris').checked, true);
+      closeModal();
+      toast(`Eininga er endra til ${einT(ny)}${n ? ` – ${n} talde linjer gjort om` : ''}`, 'ok');
+      if (ok) ok(CAT.items[k], n);
+    };
+    vis(); setTimeout(() => { x.focus(); x.select(); }, 50);
+  });
+}
+function einingSett(v){ draft.eining = v; if (draft.modus === 'vekt') showForm(draft, '#f-total'); else if (draft.modus === 'mal'){ if (!tbMalType(draft.eining)) draft.modus = 'stk'; showForm(draft); } else showForm(draft); }
+let CAT_EIN = '';
+function catEinHTML(){
+  const n = {}; for (const it of IDX.list) { const e = it.eining || 'stk'; n[e] = (n[e] || 0) + 1; }
+  return `<button type="button" class="chip ${CAT_EIN ? '' : 'on'}" data-act="cat-ein" data-v="">Alle</button>` + EININGAR.filter(e => n[e]).map(e => `<button type="button" class="chip ${CAT_EIN === e ? 'on' : ''}" data-act="cat-ein" data-v="${e}">${esc(einT(e))} <span class="muted">${qty(n[e])}</span></button>`).join('');
 }
 function catEdit(k){
   const it = k ? CAT.items[k] : {k:'', varenr:'', ean:[], namn:'', pris:'', innpris:null, mva:25, eining:'stk', manuell:true, sek:''};
@@ -3170,10 +3281,14 @@ function catEdit(k){
     m.querySelector('#ce-save').onclick = () => {
       const namn = $('#ce-namn').value.trim(); if (!namn) return toast('Skriv inn namn', 'err');
       const pris = parseNum($('#ce-pris').value), inn = parseNum($('#ce-inn').value);
-      const nyIt = {...it, namn, varenr:$('#ce-varenr').value.trim(), ean:$('#ce-ean').value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), pris:isNaN(pris) ? null : pris, innpris:isNaN(inn) ? null : inn, mva:+$('#ce-mva').value, eining:$('#ce-ein').value, sek:$('#ce-sek').value, updatedAt:nowISO(), deleted:false};
+      const nyEin = $('#ce-ein').value, bytEin = !!k && nyEin !== (it.eining || 'stk');
+      const nyIt = {...it, namn, varenr:$('#ce-varenr').value.trim(), ean:$('#ce-ean').value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), pris:isNaN(pris) ? null : pris, innpris:isNaN(inn) ? null : inn, mva:+$('#ce-mva').value, eining:bytEin ? (it.eining || 'stk') : nyEin, sek:$('#ce-sek').value, updatedAt:nowISO(), deleted:false};
       delete nyIt._s;
       if (!k){ nyIt.k = catKey(nyIt); if (CAT.items[nyIt.k] && !CAT.items[nyIt.k].deleted) return toast('Det finst alt ei vare med same varenr./strekkode', 'err'); }
-      CAT.items[nyIt.k] = nyIt; saveCat(true); closeModal(); renderCatList($('#cat-q') ? $('#cat-q').value : ''); $('#cat-stats').innerHTML = catStatsHTML(); toast('Lagra', 'ok');
+      CAT.items[nyIt.k] = nyIt; saveCat(true); closeModal();
+      const oppfrisk = () => { renderCatList($('#cat-q') ? $('#cat-q').value : ''); if ($('#cat-stats')) $('#cat-stats').innerHTML = catStatsHTML(); };
+      oppfrisk();
+      if (bytEin) einingDialog(nyIt.k, nyEin, oppfrisk, () => toast('Lagra – eininga er ikkje endra')); else toast('Lagra', 'ok');
     };
     const del = m.querySelector('#ce-del'); if (del) del.onclick = () => { CAT.items[k] = {...it, deleted:true, updatedAt:nowISO()}; delete CAT.items[k]._s; saveCat(true); closeModal(); renderCatList($('#cat-q').value); $('#cat-stats').innerHTML = catStatsHTML(); toast('Sletta'); };
   });
@@ -4833,6 +4948,7 @@ const ACT = {
   'imp-velg':() => $('#file-vareliste').click(),
   'imp-mode':el => { IMP.mode = el.dataset.v; impModal(); },
   'cat-edit':el => catEdit(el.dataset.k),
+  'cat-ein':el => { CAT_EIN = el.dataset.v || ''; const c = $('#cat-ein'); if (c) c.innerHTML = catEinHTML(); renderCatList($('#cat-q') ? $('#cat-q').value : ''); },
   'cat-ny':() => catEdit(null),
   'cat-excel':() => catExcel(),
   'o-lagre':() => saveOppsett(),
@@ -4888,10 +5004,21 @@ document.addEventListener('input', e => {
   const f = t.dataset.f; if (!f || !draft) return;
   const v = t.type === 'checkbox' ? t.checked : t.value;
   if (f.startsWith('v.')) draft.vekt[f.slice(2)] = v; else if (f.startsWith('m.')) tbMalSet(f.slice(2), v); else draft[f] = v;
-  if (f === 'eining' && draft.modus === 'vekt') { showForm(draft, '#f-total'); return; }
+  if (f === 'eining') return;
   updateCalc();
 });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.f === 'eining' && draft){ draft.eining = t.value; if (draft.modus === 'vekt') showForm(draft, '#f-total'); else if (draft.modus === 'mal'){ if (!tbMalType(draft.eining)) draft.modus = 'stk'; showForm(draft); } else showForm(draft); } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.f === 'eining' && draft){
+  const it = draft.fromCat && draft.key && !STAFF ? CAT.items[draft.key] : null, gml = it ? (it.eining || 'stk') : null;
+  if (it && t.value !== gml){
+    const v = t.value;
+    return einingDialog(draft.key, v, nyIt => {
+      if (draft && draft.id){ draft = null; render(); return; }
+      if (!draft) return;
+      draft.innpris = nyIt.innpris ?? ''; draft.pris = nyIt.pris ?? ''; einingSett(v);
+    }, () => { if (draft){ draft.eining = gml; showForm(draft); } });
+  }
+  einingSett(t.value);
+} });
 document.addEventListener('keydown', e => {
   if (Hurtig.on && Hurtig.item && !$('#scanner').hidden){
     if (/^[0-9]$/.test(e.key)){ e.preventDefault(); Hurtig.tast(e.key); return; }
